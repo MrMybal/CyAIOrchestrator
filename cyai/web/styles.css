@@ -684,3 +684,11 @@ html[data-theme="light"] .system-meter[data-tone="normal"]{--gauge:#1b7859}html[
 html[data-theme="light"] .meter-track{stroke:#c6c4cd}html[data-theme="light"] .resource-chart svg path:last-child{stroke:#276b8c}
 
 .extension-release{border-top:1px solid var(--border);margin-top:12px;padding-top:8px}.extension-release progress{display:block;width:100%;height:8px;accent-color:var(--accent)}.extension-release small{display:block;margin-top:6px;color:var(--text);font-variant-numeric:tabular-nums}.legacy-extensions{margin-top:18px}.legacy-extensions>summary{cursor:pointer}
+
+.modelhub-catalog {display:grid;gap:12px;max-height:32rem;overflow:auto;overscroll-behavior:contain;}
+.modelhub-catalog .field-help {overflow-wrap:anywhere;}
+
+.api-connector-options {border:1px solid var(--line);border-radius:8px;padding:14px;min-width:0;}
+.api-connector-options legend {font-weight:600;padding:0 6px;}
+.api-connector-options .api-context-reuse {display:flex;align-items:center;gap:8px;}
+.api-connector-options .api-context-reuse input[type=checkbox] {width:auto;flex:0 0 auto;margin:0;}

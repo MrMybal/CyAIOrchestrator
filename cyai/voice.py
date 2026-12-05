@@ -28,8 +28,8 @@ UNHANDLED = object()
 BUSY = ('pending', 'queued', 'running', 'awaiting_approval', 'pausing', 'paused')
 # Connectors whose streamed text is the answer itself (their thinking and tools arrive as other events).
 # The others are read when their answer is complete, from the message CyAI keeps.
-STREAMED = {'codex', 'claude-code', 'anthropic', 'ollama', 'local', 'openrouter'}
-AGENTS = {'codex': 'Codex', 'claude-code': 'Claude Code', 'anthropic': 'Claude', 'ollama': 'Ollama', 'local': 'Modèle local',
+STREAMED = {'openai', 'codex', 'claude-code', 'anthropic', 'ollama', 'local', 'openrouter'}
+AGENTS = {'openai':'OpenAI', 'codex': 'Codex', 'claude-code': 'Claude Code', 'anthropic': 'Claude', 'ollama': 'Ollama', 'local': 'Modèle local',
           'opencode': 'OpenCode', 'openrouter': 'OpenRouter', 'devin': 'Devin', 'antigravity': 'Antigravity',
           'command-code': 'Command Code', 'codebuddy': 'CodeBuddy'}
 

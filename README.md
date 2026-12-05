@@ -29,6 +29,10 @@ A local Windows workspace for people working with AI agents on project files. Br
 
 [![Project conversation with an AI response, team members and the message composer](Documentation/DocData/assets/images/conversation-en.png)](Documentation/DocData/assets/images/conversation-en.png)
 
+> **Source preview 0.2.67:** CyMCPSDK 0.7.5 and CyInstaller integration are available in this checkout. The published download above remains 0.2.66 until the new signed release is published. See the [local integration and packaging guide](docs/cymcpsdk-cyinstaller.md).
+
+> [CyModelHub integration](docs/cymodelhub.md): the native C++ client selects and loads shared GGUF paths without copying weights. CyModelHub remains a separate installation.
+
 ## Work in one project workspace
 
 Add an existing project folder, connect an AI provider or load a local model, then work from a conversation. Projects group their assistant, conversations, shared memory, skills, team, media and enabled plugins. The interface starts in **English**; **French** is available under **Settings → Appearance → Interface language**. Switching languages preserves drafts and does not stop background work. User documents, model responses and project names retain their original language.
@@ -51,7 +55,7 @@ Use an orchestrator conversation to prepare a dependency graph of tasks, review 
 ## Features
 
 - **Conversations and files:** send text or attachments alone, queue messages during a response, or use **Send now** to interrupt and send immediately. Open images and videos in the app, and inspect supported 3D files with backgrounds, lighting presets and PBR materials. File menus offer external opening, File Explorer and path copying.
-- **Provider connections:** integrations include Codex, Claude Code, OpenCode, Anthropic API, OpenRouter, Ollama and the integrated local engine. Installations, authentication and available capabilities depend on each connector. Usage, context capacity and subscription quota appear when the connector supplies them.
+- **Provider connections:** integrations include Codex, Claude Code, OpenCode, OpenAI Responses API, Anthropic Messages API, OpenRouter, Ollama and the integrated local engine. Installations, authentication and available capabilities depend on each connector. Usage, context capacity and subscription quota appear when the connector supplies them.
 - **Local models and voice:** download or import GGUF models, configure their context and engine, and install optional dictation or speech engines such as Whisper, Phonon or Piper. Engines, model weights and hardware requirements are separate from the desktop installer.
 - **Persistent context:** SQLite stores conversation history and mission events. Shared memory and skills provide explicit project context. Search, archives, branching, export and application backups are available; project files and provider-native sessions need their own backups.
 - **Plugins and CyTools:** configure extensions globally and enable them per project. Only enabled plugins with a project view become tabs. CyTools have a separate catalogue. Embedded CyAnnota and CyMD editors, CyAICodex and CyTask integrations extend the workspace; see the [plugin reference](docs/plugins.md).
@@ -66,7 +70,7 @@ The published desktop installer is for **Windows x64**. It includes the applicat
 
 1. [Download CyAI Orchestrator 0.2.66](https://github.com/MrMybal/CyAIOrchestrator/releases/download/v0.2.66/CyAIOrchestrator-Setup-0.2.66.exe). The [release page](https://github.com/MrMybal/CyAIOrchestrator/releases/tag/v0.2.66) also provides the SHA-256 checksum.
 2. Run the installer for your Windows account, then start **CyAI Orchestrator** from its shortcut. Updates retain the existing configuration and previous installed version. Application data is stored separately from program files.
-3. Open **Settings → Connectors** to configure a provider, or **Settings → Local models** to download or import a model. Native agents require their own CLI and authentication; API providers require credentials and API credit. A ChatGPT or Claude app subscription does not automatically include API credit.
+3. Open **Settings → Connectors** to configure a provider, or **Settings → Local models** to download or import a model. Native agents require their own CLI and authentication; API providers require credentials and API credit. Use an API key from the project receiving your credits. Eligible plans may offer API credit benefits that must be activated with the provider. OpenAI and Claude direct API connectors require no CLI.
 4. Add an existing project folder and start a conversation. Set the interface language under **Settings → Appearance** if needed.
 
 Large weights and optional engines are downloaded explicitly through **Local models**, **Voice** or **Downloads**. The native Claude Code CLI and CyAnnota's optional FFmpeg component are separate downloads. External CyTools manage their own engines and models. Selecting a catalogue item does not itself start a download; no single GPU or VRAM requirement covers every model.

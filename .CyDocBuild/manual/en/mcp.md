@@ -5,7 +5,7 @@ description: Register tools, expose them deliberately and follow their jobs.
 section: Files, media & integrations
 parent: extensions
 order: 18
-revision: 2
+revision: 3
 ---
 
 
@@ -29,6 +29,12 @@ CyAI also exposes its own MCP bridge to the running local service. Generate clie
 
 
 [Open MCP settings](doc:mcp?app-settings=mcp)
+
+## CyAI HTTP endpoint and access profiles {#access-profiles}
+
+CyMCPSDK **0.7.5**, discovery revision **35d2d4f**, serves CyAI’s registered operations through `/mcp` on the existing loopback port. The public `/.well-known/cymcp` advertisement contains only application name, application version, `/mcp` and `requiresToken`. It never includes credentials or the tool catalogue. CyMCPHub handles local port scanning.
+
+Choose the profile under **Settings → MCP**. A missing saved choice means **Free**: no token and no additional SDK operation gate. **Local controlled** needs no token and applies configured operation rights; **Token only** requires a token and allows exposed operations; **Protected** requires both token and configured rights. Existing saved profiles, write grants and project filters are retained. Exposed business rules and provider/OS rights still apply. The UI APIs and SDK `/v1` endpoint remain authenticated independently. The existing project-scoped stdio bridge and its explicit write flags remain available.
 
 ## Related chapters {#related}
 

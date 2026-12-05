@@ -4,10 +4,10 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "CyAIOrchestrator"
-version = "0.2.66"
+version = "0.2.67"
 description = "Local, persistent multi-agent orchestration"
 license = "AGPL-3.0-only"
-license-files = ["LICENSE", "Documentation/DocData/CyDoc-LICENSE.txt", "cyai/web/three/LICENSE.txt", "cyai/web/cymd/LICENSE.txt", "cyai/web/cyannota/LICENSE.txt", "cyai/web/cyannota/THIRD_PARTY_NOTICES.txt", "cyai/integrations/cytask/LICENSE"]
+license-files = ["LICENSE", "native/CyMCPSDK-LICENSE", "native/CyMCPSDK-THIRD_PARTY_NOTICES.md", "native/licenses/*", ".cyinstaller/notices/*", "Documentation/DocData/CyDoc-LICENSE.txt", "cyai/web/three/LICENSE.txt", "cyai/web/cymd/LICENSE.txt", "cyai/web/cyannota/LICENSE.txt", "cyai/web/cyannota/THIRD_PARTY_NOTICES.txt", "cyai/integrations/cytask/LICENSE"]
 requires-python = ">=3.11"
 dependencies = ["jsonschema>=4.23,<5"]
 

@@ -1,4 +1,4 @@
-"""Versioned, per-user installation. Application payload never contains user data."""
+"""Legacy 0.2.66 package installer, retained only for transition compatibility."""
 import hashlib,json,os,shutil,subprocess,uuid,zipfile
 from pathlib import Path,PurePosixPath
 

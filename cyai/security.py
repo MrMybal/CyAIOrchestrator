@@ -70,6 +70,8 @@ class SecretStore:
             return os.environ["CYAI_LOCAL_TOKEN"]
         if name == "anthropic" and os.environ.get("ANTHROPIC_API_KEY"):
             return os.environ["ANTHROPIC_API_KEY"]
+        if name == 'openai' and os.environ.get('OPENAI_API_KEY'):
+            return os.environ['OPENAI_API_KEY']
         if not self.path.exists():
             return None
         return json.loads(self._crypt(self.path.read_bytes(), True)).get(name)
@@ -86,7 +88,7 @@ class SecretStore:
 
     def redact(self, value):
         text = json.dumps(value, ensure_ascii=False)
-        for name in ("anthropic", "local_token", "huggingface"):
+        for name in ("anthropic", "openai", "openrouter", "local_token", "huggingface"):
             try:
                 secret = self.get(name)
                 if secret:

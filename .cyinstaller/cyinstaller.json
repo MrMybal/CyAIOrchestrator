@@ -1,0 +1,99 @@
+{
+  "$schema": "https://raw.githubusercontent.com/MrMybal/CyInstaller/main/schema/cyinstaller.schema.json",
+  "schema_version": 1,
+  "app": {
+    "id": "mrmybal.cyaiorchestrator",
+    "name": "CyAI Orchestrator",
+    "file_name": "CyAIOrchestrator",
+    "publisher": "MrMybal",
+    "description": {
+      "en": "Local AI project workspace",
+      "fr": "Espace local de projets IA"
+    },
+    "homepage": "https://mrmybal.github.io/CyAIOrchestrator/",
+    "icon": "assets/icon.ico",
+    "license": "assets/LICENSE.txt"
+  },
+  "source": {
+    "github": "MrMybal/CyAIOrchestrator"
+  },
+  "platforms": {
+    "windows": {
+      "archs": [
+        "x64"
+      ],
+      "main_executable": "CyAIOrchestrator.exe"
+    }
+  },
+  "install": {
+    "scopes": [
+      "user"
+    ],
+    "default_scope": "user",
+    "default_dir": {
+      "user": "{programs}/CyAIOrchestrator-CyInstaller"
+    },
+    "allow_custom_dir": true,
+    "launch_after_install": true
+  },
+  "paths": {
+    "config": "{localappdata}/CyAIOrchestrator",
+    "data": "{localappdata}/CyAIOrchestrator/data",
+    "cache": "{localappdata}/CyAIOrchestrator/cache",
+    "logs": "{localappdata}/CyAIOrchestrator/logs"
+  },
+  "files": {
+    "mutable": []
+  },
+  "options": [
+    {
+      "id": "desktop_shortcut",
+      "type": "bool",
+      "label": {
+        "en": "Desktop shortcut",
+        "fr": "Raccourci sur le Bureau"
+      },
+      "default": true
+    }
+  ],
+  "prerequisites": [
+    {
+      "id": "webview2",
+      "arch": "x64"
+    },
+    {
+      "id": "vcredist-2015-2022",
+      "arch": "x64",
+      "min_version": "14.40"
+    }
+  ],
+  "integration": {
+    "shortcuts": [
+      {
+        "location": "start_menu",
+        "name": "CyAI Orchestrator",
+        "target": "{install_dir}/CyAIOrchestrator.exe"
+      },
+      {
+        "location": "desktop",
+        "name": "CyAI Orchestrator",
+        "target": "{install_dir}/CyAIOrchestrator.exe",
+        "option": "desktop_shortcut"
+      }
+    ]
+  },
+  "update": {
+    "channels": [
+      "stable",
+      "beta"
+    ],
+    "default_channel": "stable",
+    "check_interval_hours": 24,
+    "auto_download": false,
+    "confirm_startup": true,
+    "confirm_attempts": 3
+  },
+  "signing": {
+    "publisher_key": "ed25519:Zw+ygYJvYLrDtE2N/+GrMjAzHmNLnbIv8oDonfJjHKI="
+  }
+}

@@ -5,7 +5,7 @@ description: Install, start, update and close the application.
 section: Getting started
 parent: start
 order: 1
-revision: 1
+revision: 2
 ---
 
 
@@ -21,6 +21,14 @@ Application data is separate from program files. Stop work and create a backup b
 {"type": "info", "title": "Keep in mind", "body": "Source mode requires Python 3.11+. Start with python -m cyai, or python -m cyai.desktop for the desktop window. The default service address is http://127.0.0.1:8766. A changed port also changes client URLs."}
 ```
 
+
+## CyInstaller updates {#updates}
+
+Starting with 0.2.67, managed desktop installations use CyInstaller for update checks, signatures, downloads, replacement and rollback. Open **Settings → Windows application** or **Check for updates** in the tray menu. Opening the CyInstaller window lets you continue working until you accept an update. Active missions still require a normal close decision; stopping them does not undo their effects. Drafts are saved before closing.
+
+For an existing legacy/portable installation, close the old application and run the first offline CyInstaller setup in the separate suggested **CyAIOrchestrator-CyInstaller** directory. Back up configuration and projects first. The old program directory is not removed automatically; the existing configuration pointer and external data locations remain in use. Do not select an occupied destination. A missing engine or installation receipt requires setup/repair; the application does not fall back to its old updater.
+
+A managed launch calls startup, confirms after the interface and local service are ready, and checks automatically at the configured interval. An explicit check ignores that interval. A failed check remains an error. Development builds disable automatic checks. Signed CyInstaller update metadata is separate from Windows Authenticode signing: the EXE is still not Authenticode-signed. Online updates require a signed application release to have been published; local packaging alone does not make a release available online.
 
 ## Related chapters {#related}
 

@@ -11,6 +11,8 @@ from urllib.parse import urlparse, parse_qs, unquote
 def make_server(service, port=8766, token=None):
     token = token or secrets.token_urlsafe(40)
     webroot = Path(__file__).parent / "web"
+    from .mcp_http import McpHttp
+    mcp = McpHttp(service, token)
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
             pass  # Request bodies, prompts and credentials are never logged.
@@ -51,6 +53,7 @@ def make_server(service, port=8766, token=None):
         def do_GET(self):
             try:
                 path = urlparse(self.path).path
+                if mcp.handle(self,path):return
                 if path.startswith('/media/') or path.startswith('/method-asset/'):
                     cookie=SimpleCookie(self.headers.get('Cookie',''))
                     if self.headers.get('Host') not in {f'127.0.0.1:{self.server.server_port}',f'localhost:{self.server.server_port}'} or 'cyai' not in cookie or not secrets.compare_digest(cookie['cyai'].value,token) or self.headers.get('Sec-Fetch-Site')=='cross-site':return self.send(403,{'error':'Accès refusé.'})
@@ -120,7 +123,7 @@ def make_server(service, port=8766, token=None):
                             return self.send(404, {'error':'Fichier CyAnnota absent.'})
                         return self.send(200,file.read_bytes(),mimetypes.guess_type(file.name)[0] or 'application/octet-stream',embedded=True)
                     name = "index.html" if path == "/" else path.lstrip("/")
-                    if name not in {"index.html", "app.js", "help.js", "project.js", "plugins.js", "workspace.js", "annotation.js", "intelligence.js", "analytics.js", "styles.css", "i18n.js", "tabs.js", "teams.js", "board.js", "methods.js", "channels.js", "method-editor.js", "method-writer.js", "method-lab.js", "team-lead.js", "spaces.js", "voice.js", "local-models.js", "media.js", "mesh-viewer.js", "cymd-editor.js"}:
+                    if name not in {"index.html", "app.js", "api-connectors.js", "app-lifecycle.js", "help.js", "project.js", "plugins.js", "workspace.js", "annotation.js", "intelligence.js", "analytics.js", "styles.css", "i18n.js", "tabs.js", "teams.js", "board.js", "methods.js", "channels.js", "method-editor.js", "method-writer.js", "method-lab.js", "team-lead.js", "spaces.js", "voice.js", "local-models.js", "media.js", "mesh-viewer.js", "cymd-editor.js"}:
                         return self.send(404, {"error": "Introuvable."})
                     file = webroot / name
                     mime = {".js": "text/javascript", ".html": "text/html", ".css": "text/css"}[file.suffix]
@@ -157,7 +160,11 @@ def make_server(service, port=8766, token=None):
             except (ValueError, KeyError, OSError) as e:
                 self.send(400, {"error": service.engine.secrets.redact(str(e))})
 
+        def do_DELETE(self):
+            if not mcp.handle(self,urlparse(self.path).path):self.send(404,{"error":"Introuvable."})
+
         def do_POST(self):
+            if mcp.handle(self,urlparse(self.path).path):return
             plugin_request = self.path == '/api/plugin-mcp' and self.headers.get('Host') in {f'127.0.0.1:{self.server.server_port}',f'localhost:{self.server.server_port}'}
             if not plugin_request and not self.authorized():
                 return self.send(403, {"error": "Accès local non autorisé."})
@@ -195,4 +202,9 @@ def make_server(service, port=8766, token=None):
                 self.send(400, {"error": service.engine.secrets.redact(str(e))})
     server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     server.daemon_threads = True
+    original_close = server.server_close
+    def close():
+        original_close()
+        mcp.close()
+    server.server_close = close
     return server, token

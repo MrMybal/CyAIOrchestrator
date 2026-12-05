@@ -5,8 +5,8 @@ description: Suivre les installations sans embarquer les grands modèles.
 section: Modèles et voix
 parent: local-models
 order: 21
-revision: 1
-sourceRevision: 1
+revision: 2
+sourceRevision: 2
 ---
 
 
@@ -16,6 +16,8 @@ sourceRevision: 1
 4. En cas d’échec, vérifiez job, destination, espace disque et réseau avant reprise.
 
 Les composants à la demande incluent le CLI Claude Code et le codec FFmpeg CyAnnota. Les paquets CyTools sont distincts de leurs moteurs et poids. Une application téléchargée peut demander compte, authentification ou serveur actif. Les réglages lisent les catalogues en cache ; vérifier une release distante est une action explicite.
+
+Les jobs d’installation GGUF sont délégués à CyModelHub : une autre application peut partager la même tâche. Fermer CyAI arrête son affichage de progression sans arrêter le service partagé. Le Hub gère les chemins téléchargés ; le dossier d’import ne concerne que les imports privés.
 
 ```callout
 {"type": "info", "title": "À retenir", "body": "Totaux et empreintes dépendent de la source officielle. Une taille inconnue n’est pas zéro ; un accusé d’installation n’est pas une fin de téléchargement. Les licences des modèles/moteurs peuvent différer de celle de CyAI."}

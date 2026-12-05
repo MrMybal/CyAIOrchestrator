@@ -131,11 +131,15 @@ class DesktopService:
 
 
 def main():
+    if len(sys.argv)>1 and sys.argv[1] in {"serve","mcp","sdk","update"}:
+        from .__main__ import main as cli_main
+        return cli_main()
     if '--documentation-route' in sys.argv:
         from .documentation import main as documentation_main
         return documentation_main()
     parser = argparse.ArgumentParser(description="CyAI Orchestrator · application Windows")
     parser.add_argument("--config", type=Path, default=None)
+    parser.add_argument("--cy-updated-from", help=argparse.SUPPRESS)
     parser.add_argument("--verify-ui", type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args()
     runtime = None
@@ -151,11 +155,16 @@ def main():
         if os.name == "nt":
             ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("CyAI.Orchestrator.Desktop")
         import webview
+        from .updates import client
+        updater=client()
+        updater.language=language(json.loads(args.config.read_text(encoding="utf-8-sig")))
+        if not updater.startup():return
         runtime = DesktopService(args.config)
         url = runtime.start()
         window = webview.create_window("CyAI Orchestrator", url, width=1440, height=960,
                               min_size=(1000, 680), background_color="#0b0f16",
                               confirm_close=False, text_select=True, js_api=DesktopWindows(url))
+        window.events.loaded += lambda: updater.ready()
         from .tray import WindowsTray
         tray = WindowsTray(window, runtime)
         if args.verify_ui:
@@ -239,6 +248,8 @@ def main():
     finally:
         if runtime:
             runtime.close()
+        from .updates import client
+        client().close()
 
 
 if __name__ == "__main__":

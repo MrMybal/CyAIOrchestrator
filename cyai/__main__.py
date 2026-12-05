@@ -37,8 +37,11 @@ class InstanceLock:
 
 
 def main():
+    # SDK/MCP command output is UTF-8 even when redirected on a Windows legacy codepage.
+    for stream in (sys.stdin,sys.stdout,sys.stderr):
+        if hasattr(stream,"reconfigure"):stream.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description="CyAI Orchestrator · service local")
-    parser.add_argument("command", nargs="?", default="serve", choices=["serve", "mcp"])
+    parser.add_argument("command", nargs="?", default="serve", choices=["serve", "mcp", "sdk", "update"])
     parser.add_argument("--config", default="config.json")
     parser.add_argument("--data-dir")
     parser.add_argument("--port", type=int)
@@ -46,7 +49,30 @@ def main():
     parser.add_argument("--project", action="append", default=[])
     parser.add_argument("--allow-write", action="store_true", help="Autoriser les modifications MCP dans les projets explicitement sélectionnés.")
     parser.add_argument("--allow-global", action="store_true", help="Autoriser en plus les écritures de la bibliothèque globale de profils et de modèles d’équipe.")
+    parser.add_argument("--cy-updated-from", help=argparse.SUPPRESS)
+    parser.add_argument("--tool", help="Call a tool through the native SDK MCP client")
+    parser.add_argument("--arguments", default="{}", help="JSON arguments for --tool")
+    parser.add_argument("--list-tools", action="store_true")
+    parser.add_argument("--url", help="Probe one local MCP URL with CyMCPSDK")
+    parser.add_argument("--update-action", choices=["status","check","open"], default="status")
     args = parser.parse_args()
+    if args.command == "sdk":
+        from .cymcp_sdk import sdk_info, probe, remote
+        if args.tool or args.list_tools:
+            if not args.url:parser.error('--url is required with --tool or --list-tools')
+            result=remote(args.url,args.tool or '',json.loads(args.arguments),os.environ.get('CYAI_MCP_TOKEN',''))
+        else:result=probe(args.url) if args.url else sdk_info()
+        print(json.dumps(result,ensure_ascii=False))
+        return
+    if args.command == "update":
+        from .updates import client
+        updater=client()
+        try:
+            result=updater.show_window() if args.update_action=="open" else updater.check() if args.update_action=="check" else updater.status()
+            if args.update_action=="check":updater.future.result(timeout=95);result=updater.status()
+            print(json.dumps(result,ensure_ascii=False))
+        finally:updater.close()
+        return
     config_path = Path(args.config).resolve()
     config = json.loads(config_path.read_text(encoding="utf-8-sig")) if config_path.exists() else {
         "port": 8766, "allowed_roots": [str(Path.cwd())], "context_chars": 48000, "connectors": {}}
@@ -64,6 +90,9 @@ def main():
         from .mcp import serve_stdio
         serve_stdio(data_dir, f"http://127.0.0.1:{port}", args.project, args.allow_write, args.allow_global)
         return
+    from .updates import client
+    updater=client()
+    if not updater.startup():return
     lock = InstanceLock(data_dir / "service.lock")
     secrets = SecretStore(data_dir)
     store = Store(data_dir / "cyai.sqlite3")
@@ -81,6 +110,7 @@ def main():
     print(f"Données : {data_dir}", flush=True)
     if not args.no_browser:
         webbrowser.open(f"http://127.0.0.1:{server.server_port}")
+    updater.ready()
     try:
         server.serve_forever(poll_interval=.2)
     except KeyboardInterrupt:
@@ -91,6 +121,7 @@ def main():
         if not engine.worker.is_alive():
             store.close()
         lock.close()
+        updater.close()
 
 
 if __name__ == "__main__":

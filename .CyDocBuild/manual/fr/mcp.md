@@ -5,8 +5,8 @@ description: Enregistrer les outils, les exposer et suivre leurs jobs.
 section: Fichiers, médias et intégrations
 parent: extensions
 order: 18
-revision: 2
-sourceRevision: 2
+revision: 3
+sourceRevision: 3
 ---
 
 
@@ -30,6 +30,12 @@ CyAI expose aussi son pont MCP vers le service local actif. Générez la configu
 
 
 [Ouvrir les réglages MCP](doc:mcp?app-settings=mcp)
+
+## Endpoint HTTP CyAI et profils d’accès {#access-profiles}
+
+CyMCPSDK **0.7.5**, révision de découverte **35d2d4f**, expose les opérations enregistrées de CyAI par `/mcp` sur le port loopback existant. L’annonce publique `/.well-known/cymcp` contient seulement nom et version de l’application, `/mcp` et `requiresToken`. Elle ne contient ni identifiants ni catalogue d’outils. CyMCPHub gère le scan local des ports.
+
+Choisissez le profil dans **Paramètres → MCP**. Sans choix enregistré, **Free** ne demande aucun jeton et n’ajoute aucun blocage d’opération du SDK. **Local controlled** ne demande aucun jeton et applique les droits configurés ; **Token only** demande un jeton et autorise les opérations exposées ; **Protected** demande jeton et droits configurés. Profils enregistrés, autorisations d’écriture et filtres de projets sont conservés. Les règles métier exposées et les droits des fournisseurs et du système restent applicables. Les API de l’interface et `/v1` restent authentifiés indépendamment. Le pont stdio limité aux projets et ses options d’écriture explicites restent disponibles.
 
 ## Chapitres associés {#related}
 

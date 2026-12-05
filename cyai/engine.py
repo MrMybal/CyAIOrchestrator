@@ -388,7 +388,7 @@ class Engine:
             self.store.event(id,step['id'],'model_settings',{'effort':control.effort or 'défaut','service_tier':control.service_tier or 'défaut'})
             sessions = self.store.rows("SELECT * FROM sessions WHERE conversation_id=? AND connector=? AND model=? AND purpose=? ORDER BY rowid DESC", (conversation_id, step["connector"], step["model"],purpose))
             restart = bool(settings.get('fresh_session'))
-            if settings.get('auto_compact') and sessions:
+            if settings.get('auto_compact') and sessions and not (getattr(connector,'api_direct',False) and connector.config.get('compaction_mode')=='auto'):
                 since = self.store.one('SELECT COALESCE(SUM(LENGTH(content)),0) AS n FROM messages WHERE conversation_id=?', (conversation_id,))['n']
                 restart = restart or since > int(options.get('context_chars',self.context_chars)) * .7
             recover_step=purpose.startswith('execution:')
@@ -404,6 +404,15 @@ class Engine:
                 options["message_ids"] = list(dict.fromkeys(options["message_ids"] + [m["id"] for m in dependency_messages]))
             # Manual selection means a fresh native session: omitted material must not survive invisibly.
             native_id = session["native_id"] if options.get("message_ids") is None or recover_step else None
+            if getattr(connector,'api_direct',False):
+                from .api_connectors import can_resume
+                try:state=json.loads(session.get('api_state') or '{}')
+                except ValueError:state={}
+                if native_id and not can_resume(connector,native_id,state,connector_root,step['model'],settings.get('instructions','')):native_id=None
+                control.api_state=state if native_id else {}
+                control.api_session_id='api-'+session['id']
+                control.api_instructions=settings.get('instructions','')
+                control.save_api_state=lambda value,sid=session['id']:self.store.execute('UPDATE sessions SET api_state=? WHERE id=?',(json.dumps(value,ensure_ascii=False),sid))
             instruction = step["instruction"]
             if step_settings.get('inputs'):
                 # Outputs wired into this task, taken from the answers of the tasks that produced them.

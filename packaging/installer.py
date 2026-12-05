@@ -1,4 +1,4 @@
-"""Offline Windows installer and updater; retains previous application version."""
+"""Legacy setup retained for existing 0.2.66 packages; new releases use CyInstaller."""
 import argparse,ctypes,json,os,subprocess,sys,threading
 from pathlib import Path
 from cyai.i18n import language, translate

@@ -1,4 +1,4 @@
-"""Managed llama.cpp runtime and GGUF downloads, independent of Ollama."""
+"""Managed llama.cpp runtime and shared CyModelHub GGUF models."""
 from collections import deque
 import hashlib
 import json
@@ -61,6 +61,8 @@ class LocalModels:
         self.logs = deque(maxlen=100); self.loaded = None; self.base = ''; self.key = ''
         self.inference_lock = threading.Lock()
         self.active_control = None
+        from .modelhub import ModelHubModels
+        self.modelhub = ModelHubModels(self)
         # Adopt a completed standalone installation without touching the live app config.
         try:
             record=json.loads((service.store.path.parent/'runtimes'/'prism-runtime.json').read_text(encoding='utf-8'))
@@ -80,7 +82,7 @@ class LocalModels:
         hw = hardware()
         models = [{**m,'effective_settings':{k:{**self.config,**m.get('settings',{})}.get(k,d) for k,d in [('device','cpu'),('gpu_layers',16),('threads',4),('context',4096)]},'exists':Path(m['path']).is_file()} for m in self.config.get('models', [])]
         models = [{**m, 'memory':gguf_estimate(m,hw), 'runtime_family':self.runtime_family(m)} for m in models]
-        return {'hardware':hw,'prism_runtime':self.config.get('prism_runtime',''),'models':models,'models_dir':str(self.folder()),'settings':{k:self.config.get(k,d) for k,d in [('device','cpu'),('gpu_layers',16),('threads',4),('context',4096),('backend','cpu')]},
+        return {'modelhub':self.modelhub.state(),'hardware':hw,'prism_runtime':self.config.get('prism_runtime',''),'models':models,'models_dir':str(self.folder()),'settings':{k:self.config.get(k,d) for k,d in [('device','cpu'),('gpu_layers',16),('threads',4),('context',4096),('backend','cpu')]},
                 'runtime':self.config.get('runtime',''),'running':bool(self.proc and self.proc.poll() is None),'loaded':self.loaded,
                 'jobs':list(self.jobs.values()),'logs':list(self.logs),'components':self.service.components.state()}
 
@@ -161,39 +163,44 @@ class LocalModels:
         info=request_json('https://huggingface.co/api/models/'+repo+'?blobs=true')
         return {'repo':repo,'revision':info['sha'],'files':[{'name':f['rfilename'],'bytes':f.get('size',f.get('lfs',{}).get('size',0)),'sha256':f.get('lfs',{}).get('sha256','')} for f in info.get('siblings',[]) if f['rfilename'].lower().endswith('.gguf') and not f['rfilename'].lower().startswith('mmproj')]}
 
-    def add(self, path, name, sha=''):
+    def add(self, path, name, sha='', shared=None):
+        path=Path(path)
         with path.open('rb') as f:
             if f.read(4)!=b'GGUF': raise ValueError('Le fichier ne contient pas un modèle GGUF.')
-        model={'id':uid(),'name':name,'path':str(path),'bytes':path.stat().st_size,'sha256':sha,'settings':{}}
-        self.config.setdefault('models',[]).append(model);self.persist();return model
+        with self.lock:
+            models=self.config.setdefault('models',[])
+            model=next((m for m in models if shared and m.get('modelhub',{}).get('id')==shared['id']),None)
+            if model is None:
+                model={'id':uid(),'settings':{}};models.append(model)
+            model.update(name=name,path=str(path),bytes=path.stat().st_size,sha256=sha)
+            if shared:
+                # Catalogue identity is retained for a fresh strict check before loading.
+                model['modelhub']={k:shared[k] for k in ('id','architecture','quantization','revision','variant') if shared.get(k)}
+            self.persist();return model
 
     def install_model(self, repo, filename):
-        info=self.remote_files(repo)
-        model=next((f for f in info['files'] if f['name']==filename),None)
-        if not model: raise ValueError('Fichier GGUF absent du dépôt.')
         if re.search(r'-\d{5}-of-\d{5}\.gguf$',filename):raise ValueError('Choisissez un GGUF monofichier ; les modèles fractionnés ne sont pas encore pris en charge.')
-        target=self.folder()/(repo.replace('/','--')+'--'+Path(filename).name)
-        def install(progress):
-            sha=download('https://huggingface.co/'+repo+'/resolve/'+info['revision']+'/'+urllib.parse.quote(filename,safe='/'),target,progress,model['sha256'])
-            self.add(target,repo+' / '+filename,sha)
-        return self.job('Téléchargement '+repo+' / '+filename,install)
+        return self.modelhub.install(repo,filename)
 
     def start(self, identifier, control=None):
         with self.lock:
             if self.proc and self.proc.poll() is None and self.loaded==identifier:return
-            self.stop()
             model=next((m for m in self.config.get('models',[]) if m['id']==identifier),None)
             if not model:raise ValueError('Choisissez un modèle GGUF installé.')
+            model_path=self.modelhub.load_path(model) if model.get('modelhub') else Path(model['path'])
             settings={**self.config,**model.get('settings',{})}
             prism = self.runtime_family(model)=='prism'
             executable=Path(self.config.get('prism_runtime' if prism else 'runtime',''))
             if prism and not executable.is_file():raise ValueError('Bonsai 2 nécessite PrismML. Paramètres → Modèles locaux → Installer PrismML CUDA (ou CPU/Vulkan). Le moteur standard reste conservé.')
             if not executable.is_file():raise ValueError('Installez le moteur llama.cpp dans les paramètres.')
             if settings.get('device','cpu')!='cpu' and self.config.get('prism_backend' if prism else 'backend','cpu')=='cpu':raise ValueError('Installez la version Vulkan ou CUDA pour utiliser le GPU.')
+            self.stop()
+            if model.get('modelhub') and model['path']!=str(model_path):
+                model['path']=str(model_path);self.persist()
             with socket.socket() as sock:sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
             self.key=secrets.token_urlsafe(32);self.base='http://127.0.0.1:'+str(port);self.logs.clear()
             if control:control.check()
-            self.proc=spawn(runtime_args(executable,model['path'],settings,port,self.key),str(executable.parent))
+            self.proc=spawn(runtime_args(executable,model_path,settings,port,self.key),str(executable.parent))
             if control and control.cancelled.is_set():
                 self.stop();control.check()
             def drain(stream):
@@ -220,6 +227,8 @@ class LocalModels:
 
     def action(self, action, d):
         if action=='local_state':return self.state()
+        if action=='local_modelhub_refresh':return self.modelhub.refresh(d.get('text',''))
+        if action=='local_modelhub_select':return self.modelhub.select(d['id'])
         if action=='local_catalog':
             return json.loads((Path(__file__).parent/'web'/'local-catalog.json').read_text(encoding='utf-8'))
         if action=='local_model_settings':

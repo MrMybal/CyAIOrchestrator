@@ -213,6 +213,10 @@ class Store:
         if 'purpose' not in {r[1] for r in self.db.execute('PRAGMA table_info(sessions)')}:
             self.db.execute("ALTER TABLE sessions ADD COLUMN purpose TEXT NOT NULL DEFAULT 'execution'")
 
+        if 'api_state' not in {r[1] for r in self.db.execute('PRAGMA table_info(sessions)')}:
+            self.db.execute("ALTER TABLE sessions ADD COLUMN api_state TEXT NOT NULL DEFAULT '{}' ")
+        self.db.commit()
+
     @contextmanager
     def transaction(self):
         with self.lock:

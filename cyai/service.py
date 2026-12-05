@@ -105,7 +105,9 @@ class Service:
                     status = {**status, "status": "operational", "detail": "Dernière exécution réussie : " + successful[0]["updated_at"]}
             except Exception as e:
                 status = {"status": "error", "detail": self.engine.secrets.redact(str(e))}
-            connectors.append({"id": id, "kind": connector.kind, "model": connector.config.get("model", ""), "executable":connector.config.get('executable',''),
+            from .api_connectors import API_IDS,public_options
+            api_options={'api_options':public_options(connector)} if id in API_IDS else {}
+            connectors.append({**api_options,"id": id, "kind": connector.kind, "model": connector.config.get("model", ""), "executable":connector.config.get('executable',''),
                                "native_auto_approve":connector.config.get("native_auto_approve",False), "enabled": connector.config.get("enabled", False), **status})
         local = self.engine.connectors.get('local')
         local_config = local.config if local else {}
@@ -136,7 +138,7 @@ class Service:
         for failure in result['failures']:
             failure['data'] = json.loads(failure['data'])
         result['failures'] = [f for f in result['failures'] if f['data'].get('status', 'failed') in {'failed','interrupted'}]
-        result["sessions"] = self.store.rows("SELECT * FROM sessions WHERE conversation_id=?", (id,))
+        result["sessions"] = [{k:v for k,v in row.items() if k != "api_state"} for row in self.store.rows("SELECT * FROM sessions WHERE conversation_id=?", (id,))]
         result["files"] = self.store.rows("SELECT id,name,kind,created_at,CASE WHEN kind='media' THEN content ELSE '' END AS content FROM files WHERE conversation_id=?", (id,))
         result["memory"] = self.store.rows("SELECT * FROM memory WHERE project_id=? ORDER BY created_at", (result["project_id"],))
         result['plans'] = []
@@ -209,6 +211,25 @@ class Service:
         return project_id
 
     def action(self, action, data):
+        if action in {'update_status','update_check','update_open'}:
+            from .updates import client
+            updater=client()
+            from .i18n import language
+            updater.language=language(self.config)
+            if action=='update_check':return updater.check()
+            if action=='update_open':return updater.show_window()
+            return updater.status()
+        if action=='mcp_access_state':
+            from .cymcp_sdk import access_config,sdk_info
+            return {**access_config(self.config),'sdk':sdk_info(),'path':'/mcp','advertisement':'/.well-known/cymcp'}
+        if action=='mcp_access_set':
+            from .cymcp_sdk import access_config
+            proposed={**self.config.get('mcp',{}),'profile':data['profile']}
+            access_config({'mcp':proposed})
+            self.config['mcp']=proposed
+            self.config_path.parent.mkdir(parents=True,exist_ok=True)
+            self.config_path.write_text(json.dumps(self.config,ensure_ascii=False,indent=2),encoding='utf-8')
+            return self.action('mcp_access_state',{})
         if action == 'open_documentation':
             from .documentation import DocumentationLauncher
             from .i18n import language
@@ -243,7 +264,7 @@ class Service:
                 if not data.get('allow_write'):raise ValueError('Les écritures globales supposent aussi les écritures du projet : activez d’abord --allow-write.')
                 args.append('--allow-global')
             if getattr(sys,'frozen',False):
-                command=str(Path(sys.executable).parent.parent/'CyAI-MCP'/'CyAI-MCP.exe')
+                command=str(Path(sys.executable).parent/'CyAI-CLI.exe');args=['mcp',*args]
             else:command=sys.executable;args=['-m','cyai','mcp',*args]
             flavor=data.get('format','claude')
             if flavor=='codex':text='[mcp_servers.cyai]\ncommand = '+json.dumps(command)+'\nargs = '+json.dumps(args)+'\ntool_timeout_sec = 600\n'
@@ -674,17 +695,23 @@ class Service:
             connector = self.engine.connectors[data["id"]]
             if "native_auto_approve" in data and not isinstance(data["native_auto_approve"],bool):
                 raise ValueError("Le réglage des outils automatiques doit être un booléen.")
-            if "api_key" in data and data["id"] not in {"anthropic","openrouter"}:
+            if "api_key" in data and data["id"] not in {"anthropic","openai","openrouter"}:
                 raise ValueError("Les agents utilisent leur propre authentification.")
+            from .api_connectors import clean_options,API_IDS
+            options=clean_options(data['id'],{**connector.config,**data} if data['id'] in API_IDS else data)
             with self.engine.lock:
                 self._idle()
+                for key,value in options.items():
+                    if key not in data:continue
+                    if value is None:connector.config.pop(key,None)
+                    else:connector.config[key]=value
                 for key in ("model", "enabled", "executable", "native_auto_approve"):
                     if key in data:
                         connector.config[key] = data[key]
                 self.config.setdefault("connectors", {})[data["id"]] = connector.config
                 self.config_path.write_text(json.dumps(self.config, ensure_ascii=False, indent=2), encoding="utf-8")
                 if "api_key" in data:
-                    if data["id"] not in {"anthropic","openrouter"}:
+                    if data["id"] not in {"anthropic","openai","openrouter"}:
                         raise ValueError("Les agents utilisent leur propre authentification.")
                     self.engine.secrets.set(data["id"], data["api_key"].strip())
                 self.health.pop(data["id"], None)

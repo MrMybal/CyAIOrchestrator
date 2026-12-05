@@ -704,114 +704,16 @@ class Anthropic(Base):
     def check(self):
         configured = bool(self.secrets.get("anthropic"))
         return {"status": "configured" if configured else "unconfigured", "detail": "Clé présente, à tester." if configured else "Clé API Anthropic requise ; indépendante de l’abonnement Claude.",
-                "capabilities": ["stream", "cancel", "models", "app_file_tools", "approvals"], "native_resume": False}
+                "capabilities": ["stream", "cancel", "models", "app_file_tools", "approvals", "sessions", "compaction"], "native_resume": True}
 
     def models(self):
         result = request_json("https://api.anthropic.com/v1/models?limit=100", headers=self.headers())
         return [{"id": m["id"], "name": m.get("display_name")} for m in result["data"]]
 
+    api_direct = True
     def run(self, prompt, root, model, native_id, control):
-        if not model:
-            raise ValueError("Choisissez un identifiant de modèle Anthropic dans la configuration.")
-        messages = [{"role": "user", "content": [{'type':'text','text':prompt}]+[{'type':'image','source':{'type':'base64','media_type':im['mime'],'data':im['data']}} for im in getattr(control,'images',[])]}]
-        tools = [{"name": "read_file", "description": "Read a UTF-8 file inside the authorized project.", "input_schema": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}},
-                 {"name": "write_file", "description": "Write a UTF-8 file after explicit user approval.", "input_schema": {"type": "object", "properties": {"path": {"type": "string"}, "content": {"type": "string"}}, "required": ["path", "content"]}}]
-        if hasattr(control,'plugin_call'):
-            from .app_mcp import TOOLS as APP_TOOLS
-            tools += [{'name':t['name'],'description':t['description'],'input_schema':t['inputSchema']} for t in APP_TOOLS]
-            tools += [{'name':'cyai_list_plugins','description':'Discover project reference plugins when the user asks to consult methods or resources.','input_schema':{'type':'object','properties':{}}},
-                      {'name':'cyai_read_plugin','description':'Read reference data from a project-scoped plugin.','input_schema':{'type':'object','properties':{'plugin':{'type':'string'},'tool':{'type':'string'},'arguments':{'type':'object'},'resource':{'type':'string'}},'required':['plugin']}}]
-        if getattr(control,'benchmark',False): tools=[]
-        partial_output = []
-        while True:
-            control.check()
-            req = urllib.request.Request("https://api.anthropic.com/v1/messages", headers=self.headers(),
-                                         data=json.dumps({"model": model, "max_tokens": 4096, "stream": True, "messages": messages, "tools": tools}).encode())
-            blocks, usage, stopped, stop_reason = {}, {}, False, None
-            with urllib.request.urlopen(req, timeout=20) as response:
-                for line in response:
-                    control.check()
-                    if not line.startswith(b"data: "):
-                        continue
-                    event = json.loads(line[6:])
-                    kind = event.get("type")
-                    if kind == "error":
-                        raise RuntimeError(json.dumps(event.get("error")))
-                    if kind == "message_start":
-                        usage.update(event["message"].get("usage", {}))
-                    if kind == "content_block_start":
-                        blocks[event["index"]] = event["content_block"] | {"_json": ""}
-                    if kind == "content_block_delta":
-                        block, delta = blocks[event["index"]], event["delta"]
-                        if delta["type"] == "text_delta":
-                            block["text"] = block.get("text", "") + delta["text"]
-                            control.emit("delta", {"text": delta["text"]})
-                        elif delta["type"] == "input_json_delta":
-                            block["_json"] += delta["partial_json"]
-                    if kind == "message_delta":
-                        usage.update(event.get("usage", {}))
-                        stop_reason = event.get("delta", {}).get("stop_reason")
-                    if kind == "message_stop":
-                        stopped = True
-            if not stopped:
-                raise RuntimeError("Flux API interrompu avant confirmation finale.")
-            control.emit("usage", usage)
-            content = []
-            for block in blocks.values():
-                raw = block.pop("_json")
-                if block["type"] == "tool_use" and raw:
-                    if stop_reason == 'max_tokens':
-                        raise RuntimeError("Le fournisseur a tronqué un appel d’outil : aucun appel partiel exécuté. La réponse est conservée ; reprenez en demandant de fractionner l’action.")
-                    block["input"] = json.loads(raw)
-                content.append(block)
-            if stop_reason == "max_tokens":
-                if any(b['type']=='tool_use' for b in content):
-                    raise RuntimeError("Le fournisseur a tronqué un appel d’outil : aucun appel partiel exécuté. La réponse est conservée ; reprenez en demandant de fractionner l’action.")
-                chunk="\n".join(b.get('text','') for b in content if b['type']=='text')
-                if not chunk:raise RuntimeError("Le fournisseur a atteint sa limite de sortie sans contenu exploitable. Changez de modèle ou réduisez le contexte avant de reprendre.")
-                partial_output.append(chunk)
-                messages.append({'role':'assistant','content':content})
-                messages.append({'role':'user','content':'Continue exactement où la réponse a été interrompue, sans répéter les parties précédentes.'})
-                control.emit('activity',{'detail':'Réponse partielle conservée ; poursuite de la génération.'})
-                continue
-            calls = [b for b in content if b["type"] == "tool_use"]
-            if calls and getattr(control,'benchmark',False): raise ValueError('Le candidat a demandé un outil dans un exercice sans outils.')
-            if not calls:
-                return "\n".join(partial_output + [b.get("text", "") for b in content if b["type"] == "text"])
-            messages.append({"role": "assistant", "content": content})
-            results = []
-            for call in calls:
-                control.check()
-                error = False
-                try:
-                    data = call["input"]
-                    if call['name'] in {'cyai_list_plugins','cyai_read_plugin','cyai_actions','cyai_call'} and hasattr(control,'plugin_call'):
-                        output=json.dumps(control.plugin_call(call['name'] if call['name'] in {'cyai_actions','cyai_call'} else call['name'].removeprefix('cyai_'),data),ensure_ascii=False)
-                        control.emit('tool_result',{'tool':call['name'],'result':output})
-                        results.append({'type':'tool_result','tool_use_id':call['id'],'content':output})
-                        continue
-                    path = scoped_workspace(root, data["path"], getattr(control,"workdirs",()), must_exist=call["name"] != "write_file")
-                    control.emit("tool", call)
-                    if call["name"] == "read_file":
-                        if path.stat().st_size > 100000:
-                            raise ValueError("Fichier trop volumineux (100 Ko maximum).")
-                        output = path.read_text(encoding="utf-8")
-                    elif call["name"] == "write_file":
-                        if not control.approve({"provider": "anthropic", "tool": "write_file", "path": str(path), "content": data["content"]}):
-                            raise ValueError("Écriture refusée.")
-                        control.check()
-                        path = scoped_workspace(root, data["path"], getattr(control,"workdirs",()), must_exist=False)
-                        path.parent.mkdir(parents=True, exist_ok=True)
-                        path.write_text(data["content"], encoding="utf-8")
-                        output = "Fichier écrit."
-                        control.emit("artifact", {"path": data["path"], "content": data["content"]})
-                    else:
-                        raise ValueError("Outil inconnu.")
-                except (ValueError, OSError) as e:
-                    output, error = str(e), True
-                control.emit("tool_result", {"id": call["id"], "output": output, "is_error": error})
-                results.append({"type": "tool_result", "tool_use_id": call["id"], "content": output, "is_error": error})
-            messages.append({"role": "user", "content": results})
+        from .api_connectors import run_anthropic
+        return run_anthropic(self,prompt,root,model,native_id,control)
 
 
 class Ollama(Base):
@@ -928,5 +830,6 @@ class NativeLocal(Base):
 
 def registry(config, secrets):
     from .extra_connectors import HeadlessCLI, OpenRouter, CLI_INFO
-    classes = {**{key:HeadlessCLI for key in CLI_INFO}, "openrouter":OpenRouter, "codex": Codex, "claude-code": ClaudeCode, "opencode": OpenCode, "anthropic": Anthropic, "ollama": Ollama, 'local':NativeLocal}
+    from .api_connectors import OpenAI
+    classes = {"openai":OpenAI,**{key:HeadlessCLI for key in CLI_INFO}, "openrouter":OpenRouter, "codex": Codex, "claude-code": ClaudeCode, "opencode": OpenCode, "anthropic": Anthropic, "ollama": Ollama, 'local':NativeLocal}
     return {id: cls(id, {'enabled':id=='codex',**config.get(id, {})}, secrets) for id, cls in classes.items()}
