@@ -13,6 +13,8 @@ def make_server(service, port=8766, token=None):
     webroot = Path(__file__).parent / "web"
     from .mcp_http import McpHttp
     mcp = McpHttp(service, token)
+    from .cymcp_sdk import ScopedEndpoints
+    sdk_relays=ScopedEndpoints(service)
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
             pass  # Request bodies, prompts and credentials are never logged.
@@ -191,7 +193,8 @@ def make_server(service, port=8766, token=None):
                 elif self.path == "/api/mcp":
                     from .mcp import call_tool
                     from .app_mcp import resources, resource_read
-                    if data.get('method')=='resources/list':result={'resources':resources(service,data.get('project_ids',[]))}
+                    if 'sdk_request' in data:result=sdk_relays.handle(data)
+                    elif data.get('method')=='resources/list':result={'resources':resources(service,data.get('project_ids',[]))}
                     elif data.get('method')=='resources/read':result=resource_read(service,data.get('project_ids',[]),data['params']['uri'])
                     else:result = call_tool(service, data["name"], data.get("arguments", {}), data.get("project_ids", []),bool(data.get('allow_write',False)),bool(data.get('allow_global',False)))
                 else:
@@ -206,5 +209,6 @@ def make_server(service, port=8766, token=None):
     def close():
         original_close()
         mcp.close()
+        sdk_relays.close()
     server.server_close = close
     return server, token

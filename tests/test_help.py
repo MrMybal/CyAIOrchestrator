@@ -63,7 +63,7 @@ class DocumentationTests(unittest.TestCase):
                 self.assertIn((locale,id),self.pages,(key,link))
                 if len(segments)>2:self.assertIn(unquote(segments[2]),parsers[locale,id].ids,(key,link))
     def test_human_content_excludes_internal_records_and_implementations(self):
-        self.assertEqual({p.name for p in HELP.iterdir()},{'Documentation.html','DocAI.md','DocData'})
+        self.assertEqual({p.name for p in HELP.iterdir()},{'Documentation.html','DocAI.md','AgentAPI.md','DocData'})
         self.assertTrue((ROOT/'.CyDocBuild/internal/previous-migration-inventory.json').is_file())
         ids={page['id'] for page in self.manifest['pages']}
         self.assertFalse({'migration-inventory','translation-report','reference-validation'} & ids)

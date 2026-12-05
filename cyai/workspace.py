@@ -19,12 +19,20 @@ def git_status(root):
         return subprocess.run([command, '-C', root, *args], capture_output=True, text=True,
                               encoding='utf-8', errors='replace', timeout=10,
                               creationflags=0x08000000 if os.name == 'nt' else 0)
-    result = run('rev-parse', '--show-toplevel')
-    if result.returncode:
-        return {'installed': True, 'repository': False}
-    return {'installed': True, 'repository': True, 'root': result.stdout.strip(),
-            'branch': run('branch', '--show-current').stdout.strip() or 'HEAD détachée',
-            'changes': len(run('status', '--porcelain').stdout.splitlines())}
+    state={'installed':True,'repository':False}
+    try:
+        result = run('rev-parse', '--show-toplevel')
+        if result.returncode:return state
+        state.update(repository=True,root=result.stdout.strip())
+        state['branch']=run('branch','--show-current').stdout.strip() or 'HEAD détachée'
+        state['changes']=len(run('status','--porcelain').stdout.splitlines())
+        return state
+    except subprocess.TimeoutExpired:
+        # Optional Git metadata must not turn a completed project/API action into
+        # a reported failure, which could lead callers to replay a write.
+        return {**state,'error':'Git metadata request timed out.','timed_out':True}
+    except OSError:
+        return {**state,'error':'Git metadata is unavailable.'}
 
 def persist(service):
     service.config_path.write_text(json.dumps(service.config, ensure_ascii=False, indent=2), encoding='utf-8')

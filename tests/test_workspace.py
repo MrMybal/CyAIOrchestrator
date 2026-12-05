@@ -1,3 +1,4 @@
+from fs_helpers import cleanup_temp
 import base64
 import json
 from pathlib import Path
@@ -20,7 +21,17 @@ class WorkspaceTests(unittest.TestCase):
         self.p=self.s.action('create_project',{'name':'Test','root':str(self.root)})['id']
         self.c=self.s.action('create_conversation',{'project_id':self.p,'title':'Test'})['id']
     def tearDown(self):
-        self.engine.shutdown();self.store.close();self.tmp.cleanup()
+        self.engine.shutdown();self.store.close();cleanup_temp(self.tmp)
+    def test_project_read_survives_git_metadata_timeout_without_replaying(self):
+        import subprocess
+        from unittest.mock import patch
+        with patch('cyai.workspace.subprocess.run',side_effect=subprocess.TimeoutExpired('git',10)) as run:
+            project=self.s.project(self.p)
+        self.assertEqual(project['id'],self.p)
+        self.assertTrue(project['git']['timed_out'])
+        self.assertEqual(run.call_count,1)
+        self.assertEqual(len(self.store.rows('SELECT id FROM projects')),1)
+
     def test_organization_and_backup_roundtrip(self):
         self.s.action('category',{'name':'Outils'})
         self.s.action('organize',{'kind':'project','id':self.p,'favorite':True,'color':'#ff3344','icon':'X','category':'Outils'})

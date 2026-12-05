@@ -28,6 +28,12 @@ class PluginTests(unittest.TestCase):
     def test_gateway_requires_valid_grant(self):
         with self.assertRaises(ValueError):self.plugins.gateway('invalid',{'method':'tools/list'})
         self.plugins.grants['valid']='local'
-        self.assertEqual({t['name'] for t in self.plugins.gateway('valid',{'method':'tools/list'})['tools']},{'list_plugins','read_plugin','cyai_actions','cyai_call'})
+        from cyai.cymcp_sdk import sdk_info,unwrap_result
+        tools={t['name'] for t in self.plugins.gateway('valid',{'method':'tools/list'})['tools']}
+        if sdk_info()['available']:
+            self.assertEqual(tools,{'cy_tools_search','cy_tools_describe','cy_tools_call','cy_resources_read','cy_resources_grep'})
+            found=unwrap_result(self.plugins.gateway('valid',{'method':'tools/call','params':{'name':'cy_tools_search','arguments':{'category':'general','query':'plugin'}}}))
+            self.assertEqual({t['name'] for t in found['tools']},{'list_plugins','read_plugin'})
+        else:self.assertEqual(tools,{'list_plugins','read_plugin','cyai_actions','cyai_call'})
     def test_manifest_rejects_remote_token_destination(self):
         with self.assertRaises(ValueError):self.plugins.save({'manifest':{'id':'remote','name':'Remote','type':'mcp','transport':'http','url':'https://example.com','read_tools':[]}})

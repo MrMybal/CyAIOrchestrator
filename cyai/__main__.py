@@ -53,6 +53,7 @@ def main():
     parser.add_argument("--tool", help="Call a tool through the native SDK MCP client")
     parser.add_argument("--arguments", default="{}", help="JSON arguments for --tool")
     parser.add_argument("--list-tools", action="store_true")
+    parser.add_argument("--session-dir", type=Path, help="OS-protected SDK client session for reading retained results across CLI commands")
     parser.add_argument("--url", help="Probe one local MCP URL with CyMCPSDK")
     parser.add_argument("--update-action", choices=["status","check","open"], default="status")
     args = parser.parse_args()
@@ -60,7 +61,7 @@ def main():
         from .cymcp_sdk import sdk_info, probe, remote
         if args.tool or args.list_tools:
             if not args.url:parser.error('--url is required with --tool or --list-tools')
-            result=remote(args.url,args.tool or '',json.loads(args.arguments),os.environ.get('CYAI_MCP_TOKEN',''))
+            result=remote(args.url,args.tool or '',json.loads(args.arguments),os.environ.get('CYAI_MCP_TOKEN',''),session_dir=args.session_dir)
         else:result=probe(args.url) if args.url else sdk_info()
         print(json.dumps(result,ensure_ascii=False))
         return
@@ -98,6 +99,8 @@ def main():
     store = Store(data_dir / "cyai.sqlite3")
     engine = Engine(store, registry(config.get("connectors", {}), secrets), PathPolicy(config["allowed_roots"], [data_dir]), secrets, config.get("context_chars", 48000))
     service = Service(store, engine, config, config_path)
+    from .cymcp_sdk import start_insight
+    insight=start_insight(service)
     from .agent_evaluation import ensure_installed
     ensure_installed(service)
     server, token = make_server(service, port)
@@ -118,6 +121,7 @@ def main():
     finally:
         server.server_close()
         engine.shutdown()
+        if insight:insight.close()
         if not engine.worker.is_alive():
             store.close()
         lock.close()

@@ -2457,5 +2457,7 @@
   "Ces consignes et les consignes du projet sont renvoyées séparément de l’historique compactable.": "These instructions and the project instructions are sent separately from the history that can be compacted.",
   "Total API de cette exécution : {0} en entrée / {1} en sortie": "API total for this execution: {0} input / {1} output",
   "Solde de crédits API : non communiqué par le fournisseur": "API credit balance: not reported by the provider",
-  "{0} · {1} messages · {2} sessions{3}": "{0} · {1} messages · {2} sessions{3}"
+  "{0} · {1} messages · {2} sessions{3}": "{0} · {1} messages · {2} sessions{3}",
+  "Code Mode · JavaScript embarqué": "Code Mode · embedded JavaScript",
+  "Documentation à la demande": "On-demand documentation"
 }

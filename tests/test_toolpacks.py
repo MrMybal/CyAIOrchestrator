@@ -45,6 +45,12 @@ class ToolPackTests(unittest.TestCase):
             control.emit("session", {"native_id": "n"})
             token = control.mcp_servers["cyai_plugins"]["env"]["CYAI_PLUGIN_TOKEN"]
             seen["tools"] = self.s.plugins.gateway(token, {"method": "tools/list"})["tools"]
+            if any(t["name"]=="cy_tools_search" for t in seen["tools"]):
+                from cyai.cymcp_sdk import unwrap_result
+                def invoke(name,args):
+                    return unwrap_result(self.s.plugins.gateway(token,{"method":"tools/call","params":{"name":name,"arguments":args}}))
+                page=invoke("cy_tools_search",{"category":"general","query":"outil__"})
+                seen["tools"]=[invoke("cy_tools_describe",{"name":t["name"]}) for t in page["tools"]]
             for name, arguments in script:
                 seen["results"].append(self.s.plugins.gateway(token, {"method": "tools/call",
                                                                       "params": {"name": name, "arguments": arguments}}))
@@ -79,7 +85,8 @@ class ToolPackTests(unittest.TestCase):
         seen, mission = self.run_agent(self.modeller, [("outil__blender__scene_info", {})])
         self.assertFalse([t for t in seen["tools"] if t["name"].startswith("outil__")])
         self.assertTrue(seen["results"][0]["isError"])
-        self.assertIn("Plugin indisponible", seen["results"][0]["content"][0]["text"])
+        from cyai.cymcp_sdk import sdk_info
+        self.assertIn("UnknownOperation" if sdk_info()["available"] else "Plugin indisponible", seen["results"][0]["content"][0]["text"])
         self.assertFalse([c for c in self.calls if c[1] == "tools/call"])
 
     # --- calls ------------------------------------------------------------------------------
@@ -118,7 +125,8 @@ class ToolPackTests(unittest.TestCase):
                                                      "command": "x", "enabled": True, "read_tools": ["lire"], "projects": {}}
         seen, mission = self.run_agent(self.modeller, [("outil__autre__lire", {})])
         self.assertTrue(seen["results"][0]["isError"])
-        self.assertIn("ne fait pas partie des outils déclarés", seen["results"][0]["content"][0]["text"])
+        from cyai.cymcp_sdk import sdk_info
+        self.assertIn("UnknownOperation" if sdk_info()["available"] else "ne fait pas partie des outils déclarés", seen["results"][0]["content"][0]["text"])
 
     # --- declaration ------------------------------------------------------------------------
 

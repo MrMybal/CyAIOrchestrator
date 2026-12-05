@@ -120,21 +120,24 @@ class JsonProcess:
         self.counter = 0
         self.pending = deque()
         self.errors = []
-        threading.Thread(target=self._read, daemon=True).start()
-        threading.Thread(target=self._errors, daemon=True).start()
+        self.readers=[threading.Thread(target=self._read,daemon=True),threading.Thread(target=self._errors,daemon=True)]
+        for reader in self.readers:reader.start()
 
     def _errors(self):
-        for line in self.proc.stderr:
-            self.errors.append(line[:2000])
-            self.errors = self.errors[-10:]
+        try:
+            for line in self.proc.stderr:
+                self.errors.append(line[:2000])
+                self.errors = self.errors[-10:]
+        finally:self.proc.stderr.close()
 
     def _read(self):
-        for line in self.proc.stdout:
-            try:
-                self.inbox.put(json.loads(line))
-            except ValueError:
-                pass
-        self.inbox.put(None)
+        try:
+            for line in self.proc.stdout:
+                try:self.inbox.put(json.loads(line))
+                except ValueError:pass
+        finally:
+            self.inbox.put(None)
+            self.proc.stdout.close()
 
     def send(self, value):
         self.proc.stdin.write(json.dumps(value) + "\n")
@@ -173,9 +176,17 @@ class JsonProcess:
                 notifications.append(value)
 
     def close(self):
-        stop_process(self.proc)
-        for stream in (self.proc.stdin, self.proc.stdout, self.proc.stderr):
-            stream.close()
+        # EOF lets MCP relays finish pending responses and release their pipes.
+        # Reader threads own stdout/stderr: closing a TextIO reader from this
+        # thread can deadlock on Windows while a descendant retains its handle.
+        if not self.proc.stdin.closed:
+            try:self.proc.stdin.close()
+            except (BrokenPipeError,OSError):pass
+        if self.proc.poll() is None:
+            try:self.proc.wait(timeout=.5)
+            except subprocess.TimeoutExpired:stop_process(self.proc)
+        for reader in self.readers:
+            if reader is not threading.current_thread():reader.join(timeout=2)
 
 
 class Base:

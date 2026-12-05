@@ -82,7 +82,9 @@ class AppMcpTests(unittest.TestCase):
         rpc=JsonProcess([config['command'],*config['args']],str(self.fixture.root),self.control,config['env'])
         try:
             self.assertIn('resources',rpc.request('initialize',{})['capabilities'])
-            tools=rpc.request('tools/list',{})['tools'];self.assertIn('cyai_call',{t['name'] for t in tools})
+            tools=rpc.request('tools/list',{})['tools']
+            from cyai.cymcp_sdk import sdk_info
+            self.assertIn('cy_tools_call' if sdk_info()['available'] else 'cyai_call',{t['name'] for t in tools})
             value=rpc.request('tools/call',{'name':'cyai_call','arguments':{'action':'save_memory','arguments':{'project_id':self.p,'content':'Written over MCP'}}})
             self.assertFalse(value['isError']);self.assertEqual(self.s.memory(self.p)[0]['content'],'Written over MCP')
             uri=rpc.request('resources/list',{})['resources'][0]['uri']

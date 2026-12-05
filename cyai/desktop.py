@@ -74,6 +74,7 @@ def service_available(url, secrets):
 class DesktopService:
     def __init__(self, config_path):
         self.server = self.engine = self.store = self.lock = self.thread = None
+        self.insight=None
         self.config_path = Path(config_path).resolve()
         self.config = json.loads(self.config_path.read_text(encoding="utf-8-sig"))
         from .storage import apply_pending, default_data_dir
@@ -101,6 +102,8 @@ class DesktopService:
                                  PathPolicy(self.config["allowed_roots"], [self.data_dir]),
                                  self.secrets, self.config.get("context_chars", 48000))
             service = Service(self.store, self.engine, self.config, self.config_path)
+            from .cymcp_sdk import start_insight
+            self.insight=start_insight(service)
             from .agent_evaluation import ensure_installed
             ensure_installed(service)
             self.server, token = make_server(service, int(self.config.get("port", 8766)))
@@ -122,6 +125,8 @@ class DesktopService:
             self.server = None
         if self.engine:
             self.engine.shutdown()
+        if self.insight:
+            self.insight.close();self.insight=None
         if self.store and (not self.engine or not self.engine.worker.is_alive()):
             self.store.close()
             self.store = None

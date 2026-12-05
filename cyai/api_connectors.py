@@ -82,6 +82,7 @@ def tools(control):
     if not getattr(control,'planning',False):result.append({'name':'write_file','description':'Write UTF-8 content after CyAI approval.','input_schema':{'type':'object','properties':{'path':{'type':'string'},'content':{'type':'string'}},'required':['path','content']}})
     if hasattr(control,'plugin_call'):
         from .app_mcp import TOOLS
+        TOOLS=control.sdk_tools() if hasattr(control,'sdk_tools') else TOOLS
         result += [{'name':t['name'],'description':t['description'],'input_schema':t['inputSchema']} for t in TOOLS]
         result += [{'name':'cyai_list_plugins','description':'Discover project plugins.','input_schema':{'type':'object','properties':{}}},
                    {'name':'cyai_read_plugin','description':'Read a project plugin resource.','input_schema':{'type':'object','properties':{'plugin':{'type':'string'},'tool':{'type':'string'},'arguments':{'type':'object'},'resource':{'type':'string'}},'required':['plugin']}}]
@@ -94,8 +95,9 @@ def call_tool(provider,root,control,call,available):
     try:
         if name not in {t['name'] for t in available}:raise ValueError('Outil non autorisé dans cette exécution.')
         if not isinstance(data,dict):raise ValueError('Arguments d’outil invalides.')
-        if name in {'cyai_list_plugins','cyai_read_plugin','cyai_actions','cyai_call'}:
-            result=control.plugin_call(name if name in {'cyai_actions','cyai_call'} else name.removeprefix('cyai_'),data)
+        if name not in {'read_file','list_files','write_file'}:
+            result=control.plugin_call(name.removeprefix('cyai_') if name in {'cyai_list_plugins','cyai_read_plugin'} else name,data)
+            error=isinstance(result,dict) and bool(result.get('isError'))
             output=json.dumps(result,ensure_ascii=False)
         else:
             path=scoped_workspace(root,data['path'],getattr(control,'workdirs',()),must_exist=name!='write_file')
@@ -110,7 +112,7 @@ def call_tool(provider,root,control,call,available):
                 path.parent.mkdir(parents=True,exist_ok=True);path.write_text(data['content'],encoding='utf-8');output='Fichier écrit.'
                 control.emit('artifact',{'path':data['path'],'content':data['content']})
             else:raise ValueError('Outil inconnu.')
-    except (ValueError,OSError,KeyError,TypeError) as exc:output,error=str(exc),True
+    except (ValueError,OSError,KeyError,TypeError,RuntimeError) as exc:output,error=str(exc),True
     control.emit('tool_result',{'id':call['id'],'tool':name,'output':output,'is_error':error})
     return output,error
 

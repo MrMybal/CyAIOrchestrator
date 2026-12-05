@@ -225,7 +225,22 @@ class Service:
         if action=='mcp_access_set':
             from .cymcp_sdk import access_config
             proposed={**self.config.get('mcp',{}),'profile':data['profile']}
+            if 'discovery' in data:
+                updates=data['discovery']
+                if not isinstance(updates,dict) or set(updates)-{'code_mode','documentation'}:raise ValueError('Invalid discovery options')
+                discovery={**proposed.get('discovery',{})}
+                if 'code_mode' in updates:
+                    if not isinstance(updates['code_mode'],bool):raise ValueError('code_mode must be boolean')
+                    from .cymcp_sdk import sdk_info
+                    if updates['code_mode'] and not sdk_info().get('code_mode'):raise ValueError('Code Mode was not compiled')
+                    discovery['code_mode']=updates['code_mode']
+                if 'documentation' in updates:
+                    if not isinstance(updates['documentation'],bool):raise ValueError('documentation must be boolean')
+                    discovery['documentation']={**discovery.get('documentation',{}),'enabled':updates['documentation']}
+                proposed['discovery']=discovery
             access_config({'mcp':proposed})
+            from .cymcp_sdk import documentation_entries
+            documentation_entries(proposed)
             self.config['mcp']=proposed
             self.config_path.parent.mkdir(parents=True,exist_ok=True)
             self.config_path.write_text(json.dumps(self.config,ensure_ascii=False,indent=2),encoding='utf-8')

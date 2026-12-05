@@ -24,6 +24,13 @@ await build({entryPoints:[path.join(base,'host/adapter.mjs')],bundle:true,format
 fs.copyFileSync(path.join(base,'host/Documentation.html'),path.join(output,'Documentation.html'));
 fs.copyFileSync(path.join(base,'vendor/CyDoc-LICENSE.txt'),path.join(output,'DocData/CyDoc-LICENSE.txt'));
 fs.copyFileSync(path.join(root,'LICENSE'),path.join(output,'DocData/CyAI-LICENSE.txt'));
+// Agent-readable text is bundled alongside the visual CyDoc reader, loaded only on demand.
+fs.copyFileSync(path.join(base,'agent-api.md'),path.join(output,'AgentAPI.md'));
+for(const locale of ['en','fr']){
+ const source=path.join(base,'manual',locale),target=path.join(output,'DocData/text',locale);
+ fs.mkdirSync(target,{recursive:true});
+ for(const name of fs.readdirSync(source).filter(n=>n.endsWith('.md')))fs.copyFileSync(path.join(source,name),path.join(target,name));
+}
 const manifest=JSON.parse(fs.readFileSync(path.join(output,'DocData/manifest.json'),'utf8'));
 if(manifest.pages.some(p=>p.kind==='source')||manifest.defaultLocale!=='en')throw Error('Invalid public content');
 for(const locale of ['en','fr'])if(!manifest.locales.some(x=>x.code===locale))throw Error('Incomplete mandatory locale');

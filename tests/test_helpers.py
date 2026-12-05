@@ -34,7 +34,16 @@ class HelperTests(unittest.TestCase):
         def run(prompt, root, model, native_id, control):
             control.emit("session", {"native_id": "n"})
             token = control.mcp_servers["cyai_plugins"]["env"]["CYAI_PLUGIN_TOKEN"]
-            seen["tools"] = [t["name"] for t in self.s.plugins.gateway(token, {"method": "tools/list"})["tools"]]
+            bootstrap=self.s.plugins.gateway(token, {"method": "tools/list"})["tools"]
+            seen["tools"]=[t["name"] for t in bootstrap]
+            if "cy_tools_search" in seen["tools"]:
+                from cyai.cymcp_sdk import unwrap_result
+                page=unwrap_result(self.s.plugins.gateway(token,{"method":"tools/call","params":{
+                    "name":"cy_tools_search","arguments":{"category":"general","query":"cyai_specialist"}}}))
+                seen["tools"]=[t["name"] for t in page["tools"]]
+                if "cyai_specialist" in seen["tools"]:
+                    seen["schema"]=unwrap_result(self.s.plugins.gateway(token,{"method":"tools/call","params":{
+                        "name":"cy_tools_describe","arguments":{"name":"cyai_specialist"}}}))
             for request in calls:
                 seen["answers"].append(self.s.plugins.gateway(
                     token, {"method": "tools/call", "params": {"name": "cyai_specialist", "arguments": request}}))
@@ -114,8 +123,11 @@ class HelperTests(unittest.TestCase):
             {"specialist": "Inconnu", "request": "Fais"},
             {"specialist": "Fabricant d’images", "request": "   "}])
         refusals = self.answers(seen)
-        self.assertIn("Spécialiste inconnu", refusals[0])
-        self.assertIn("Fabricant d’images", refusals[0])
+        from cyai.cymcp_sdk import sdk_info
+        self.assertIn("InvalidParameters" if sdk_info()["available"] else "Spécialiste inconnu", refusals[0])
+        if sdk_info()["available"]:
+            self.assertIn("Fabricant d’images",seen["schema"]["inputSchema"]["properties"]["specialist"]["enum"])
+        else:self.assertIn("Fabricant d’images",refusals[0])
         self.assertIn("Décrivez ce que vous demandez", refusals[1])
         self.s.action("agent_profile_archive", {"id": self.imager})
         seen, mission = self.run_with_tool([{"specialist": "Fabricant d’images", "request": "Une image."}])

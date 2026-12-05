@@ -84,38 +84,30 @@ def serve_stdio(data_dir, url, projects, allow_write=False, allow_global=False):
     if hasattr(sys.stdin, "reconfigure"):
         sys.stdin.reconfigure(encoding="utf-8")
         sys.stdout.reconfigure(encoding="utf-8")
-    for line in sys.stdin:
-        request = None
+    # MCP is the actual supported CLI connection. The in-app SDK owns the VM;
+    # this relay only transports JSON, including cancellation notifications.
+    import secrets,threading
+    from concurrent.futures import ThreadPoolExecutor
+    client=secrets.token_hex(24);output_lock=threading.Lock()
+    def relay(line):
+        request=None
         try:
-            request = json.loads(line)
-            if "id" not in request:
-                continue
-            method = request.get("method")
-            if method == "initialize":
-                requested = request.get("params", {}).get("protocolVersion")
-                result = {"protocolVersion": requested if requested in {"2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"} else "2025-06-18",
-                          "capabilities": {"tools": {}, "resources": {}}, "serverInfo": {"name": "CyAIOrchestrator", "version": "0.1.0"}}
-            elif method == "ping":
-                result = {}
-            elif method == "tools/list":
-                from .app_mcp import TOOLS as APP_TOOLS
-                result = {'tools':APP_TOOLS+TOOLS}
-            elif method in {'resources/list','resources/read'}:
-                result=request_json(url.rstrip('/')+'/api/mcp',{'method':method,'params':request.get('params',{}),'project_ids':projects},{'Authorization':'Bearer '+token})
-            elif method == "tools/call":
-                try:
-                    params = request.get("params", {})
-                    value = request_json(url.rstrip("/") + "/api/mcp", {"name": params["name"], "arguments": params.get("arguments", {}), "project_ids": projects,"allow_write":allow_write,"allow_global":allow_global}, {"Authorization": "Bearer " + token})
-                    result = {"content": [{"type": "text", "text": json.dumps(value, ensure_ascii=False)}], "isError": False}
-                except Exception as e:
-                    detail = str(e)
-                    if isinstance(e, urllib.error.HTTPError):
-                        detail = json.loads(e.read()).get("error", detail)
-                    result = {"content": [{"type": "text", "text": detail}], "isError": True}
-            else:
-                print(json.dumps({"jsonrpc": "2.0", "id": request["id"], "error": {"code": -32601, "message": "Method not found"}}), flush=True)
-                continue
-            response = {"jsonrpc": "2.0", "id": request["id"], "result": result}
-        except Exception:
-            response = {"jsonrpc": "2.0", "id": request.get("id") if isinstance(request, dict) else None, "error": {"code": -32700, "message": "Invalid JSON-RPC request"}}
-        print(json.dumps(response, ensure_ascii=False), flush=True)
+            request=json.loads(line)
+            if not isinstance(request,dict):raise ValueError('JSON-RPC object required')
+            response=request_json(url.rstrip('/')+'/api/mcp',
+                                  {'sdk_request':request,'client_id':client,'project_ids':projects,
+                                   'allow_write':allow_write,'allow_global':allow_global},
+                                  {'Authorization':'Bearer '+token})
+        except Exception as error:
+            response={'jsonrpc':'2.0','id':request.get('id') if isinstance(request,dict) else None,
+                      'error':{'code':-32000,'message':'Local CyAI MCP relay failed: '+str(error)}}
+        if isinstance(request,dict) and 'id' in request:
+            with output_lock:print(json.dumps(response,ensure_ascii=False),flush=True)
+    with ThreadPoolExecutor(max_workers=4,thread_name_prefix='CyAI-MCP-relay') as pool:
+        for line in sys.stdin:
+            if not line.strip():continue
+            try:notification=json.loads(line).get('method','').startswith('notifications/')
+            except (ValueError,AttributeError):notification=False
+            # Cancellation must not wait behind four running tool requests.
+            if notification:relay(line)
+            else:pool.submit(relay,line)

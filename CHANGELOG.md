@@ -3,7 +3,9 @@
 ## [0.2.67] - 2026-11-27
 <!-- cyinstaller: severity=recommended -->
 
-- Connect CyMCPSDK 0.7.5 to the existing local HTTP server, including the 35d2d4f discovery corrections.
+- Upgrade CyMCPSDK to 0.8.0 (721df76c), with on-demand schemas, category discovery and native paginated result grep.
+- Add optional in-process Code Mode and a lazy, readable documentation index; retain plain gateway and legacy MCP clients.
+- Share an application-owned CyInsight session, preserve media responses and propagate conversation/MCP cancellation.
 - Default new local MCP configurations to Free; preserve saved profiles, grants and project scopes.
 - Keep public identity discovery separate from MCP tools and authenticated application APIs.
 - Integrate CyInstaller update controls, startup confirmation and local signed release packaging.

@@ -68,6 +68,7 @@ class Plugins:
             self.config['plugins']['cyprojectcodex'].setdefault('project_tab',True)
         self.persistence_lock=threading.RLock()
         self.grants = {}
+        self.sdk_lock = threading.RLock()
         self.cytools_sessions = {}
         self.cytools_lock = threading.RLock()
         atexit.register(self.close_cytools)
@@ -359,15 +360,35 @@ class Plugins:
         return {'cyai_plugins':{'command':shutil.which('node') or 'node','args':[str(Path(__file__).with_name('plugin_bridge.mjs'))],
             'env':{'CYAI_PLUGIN_URL':f"http://127.0.0.1:{self.config.get('port',8766)}/api/plugin-mcp",'CYAI_PLUGIN_TOKEN':token}}}
 
-    def gateway(self, token, request):
+    def gateway(self, token, request, _raw=False):
         grant=self.grants.get(token)
         if not grant:raise ValueError('Accès plugin expiré ou invalide.')
-        if isinstance(grant,str):grant={'projects':[grant],'control':None}
+        if isinstance(grant,str):
+            grant={'projects':[grant],'control':None};self.grants[token]=grant
         projects=grant['projects'];project=projects[0]
         control=grant.get('control')
         if control:control.check()
         from . import app_mcp
         method=request['method'];params=request.get('params',{})
+        if not _raw and method not in {'initialize','ping'} and (not method.startswith('notifications/') or method=='notifications/cancelled'):
+            from .cymcp_sdk import NativeEndpoint,access_config,unwrap_result,sdk_info
+            # A source checkout may not yet have its native bridge. Packaged apps always do.
+            if sdk_info()['available']:
+                with self.sdk_lock:
+                    settings={**access_config(self.config),'project_ids':projects}
+                    key=json.dumps(settings,sort_keys=True)
+                    endpoint=grant.get('_sdk')
+                    if endpoint is None or grant.get('_sdk_key')!=key:
+                        raw_tools=self.gateway(token,{'method':'tools/list'},_raw=True)['tools']
+                        def dispatch(name,args):
+                            if name.startswith('resources/'):
+                                return self.gateway(token,{'method':name,'params':args},_raw=True)
+                            return unwrap_result(self.gateway(token,{'method':'tools/call','params':{'name':name,'arguments':args}},_raw=True))
+                        endpoint=NativeEndpoint(self.service,settings,tools=raw_tools,dispatch=dispatch,control=control)
+                        grant['_sdk']=endpoint;grant['_sdk_key']=key
+                return endpoint.request(method,params,request_id=request.get('id'))
+            if self.config.get('mcp',{}).get('discovery',{}).get('code_mode'):
+                raise RuntimeError('Build the CyMCPSDK adapter before enabling Code Mode.')
         if method=='initialize':return {'protocolVersion':'2025-06-18','capabilities':{'tools':{},'resources':{}},'serverInfo':{'name':'cyai-application','version':'2'}}
         if method.startswith('notifications/'):return {}
         if method=='ping':return {}

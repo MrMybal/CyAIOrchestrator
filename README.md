@@ -29,7 +29,7 @@ A local Windows workspace for people working with AI agents on project files. Br
 
 [![Project conversation with an AI response, team members and the message composer](Documentation/DocData/assets/images/conversation-en.png)](Documentation/DocData/assets/images/conversation-en.png)
 
-> **Source preview 0.2.67:** CyMCPSDK 0.7.5 and CyInstaller integration are available in this checkout. The published download above remains 0.2.66 until the new signed release is published. See the [local integration and packaging guide](docs/cymcpsdk-cyinstaller.md).
+> **Source preview 0.2.67:** CyMCPSDK 0.8.0 and CyInstaller integration are available in this checkout. The published download above remains 0.2.66 until the new signed release is published. See the [local integration and packaging guide](docs/cymcpsdk-cyinstaller.md).
 
 > [CyModelHub integration](docs/cymodelhub.md): the native C++ client selects and loads shared GGUF paths without copying weights. CyModelHub remains a separate installation.
 

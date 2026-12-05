@@ -127,8 +127,18 @@ class VoiceEngineTests(unittest.TestCase):
         self.assertEqual(self.s.voice.resolve_voice('alpha'), 'pocket:french_24l:estelle', 'la voix française la plus naturelle par défaut')
         with self.assertRaises(ValueError):
             self.s.action('voice_sample_record', {'name': 'Moi', 'consent': False})
-        self.audio.script = [SPEECH] * 80
-        sample = self.s.voice.record_sample('Ma voix', True, 5)
+        # This test checks consent/storage, not real-time microphone scheduling.
+        # Supply four seconds at the actual 24 kHz sample rate deterministically.
+        from unittest.mock import patch
+        chunks=[SPEECH+SPEECH[:800]]*80
+        class Recorded:
+            def stop(self):return b''.join(chunks)
+        def capture(device,on_chunk,rate):
+            self.audio.rates.append(rate)
+            for chunk in chunks:on_chunk(chunk)
+            return Recorded()
+        with patch.object(self.audio,'open_input',side_effect=capture):
+            sample = self.s.voice.record_sample('Ma voix', True, 5)
         self.assertEqual(self.audio.rates[-1], 24000)
         self.assertTrue(Path(sample['file']).is_file())
         self.assertTrue(Path(sample['file']).resolve().is_relative_to(self.s.voice.samples_folder().resolve()))

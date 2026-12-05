@@ -29,7 +29,7 @@ Un espace de travail local sous Windows pour utiliser des agents IA sur les fich
 
 [![Conversation de projet avec une réponse IA, les membres de l'équipe et le champ de rédaction](Documentation/DocData/assets/images/conversation-fr.png)](Documentation/DocData/assets/images/conversation-fr.png)
 
-> **Sources de préversion 0.2.67 :** l’intégration de CyMCPSDK 0.7.5 et CyInstaller est disponible dans ce dépôt. Le téléchargement publié reste 0.2.66 tant que la nouvelle release signée n’est pas publiée. Consultez le [guide d’intégration et de paquetage local](docs/cymcpsdk-cyinstaller.md).
+> **Sources de préversion 0.2.67 :** l’intégration de CyMCPSDK 0.8.0 et CyInstaller est disponible dans ce dépôt. Le téléchargement publié reste 0.2.66 tant que la nouvelle release signée n’est pas publiée. Consultez le [guide d’intégration et de paquetage local](docs/cymcpsdk-cyinstaller.md).
 
 > [Intégration CyModelHub](docs/cymodelhub.md) : le client C++ natif sélectionne et charge les chemins GGUF partagés sans copier les poids. CyModelHub reste une installation séparée.
 

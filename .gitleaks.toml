@@ -12,9 +12,12 @@ paths = ['''(^|[/\\])cyai[/\\]piper_catalog\.json$''']
 regexTarget = "match"
 regexes = ['''key"\s*:\s*"[a-z]{2,3}_[A-Z]{2}-[A-Za-z0-9_]+-(?:x_low|low|medium|high)"''']
 
-# These two input records hold SHA-256 fingerprints, never credentials.
+# These generated documentation records are verified SHA-256 fingerprints, never credentials.
 [[rules.allowlists]]
 condition = "AND"
 paths = ['''(^|[/\\])(?:Documentation|dist[/\\]website[/\\]manual|dist-docs-pages[/\\]manual)[/\\]DocData[/\\]build-info\.json$''']
 regexTarget = "line"
-regexes = ['''^\s*"\.CyDocBuild/manual/(?:en|fr)/api-integration\.md":\s*"[a-f0-9]{64}",?\s*$''']
+regexes = [
+  '''^\s*"\.CyDocBuild/manual/(?:en|fr)/api-integration\.md":\s*"[a-f0-9]{64}",?\s*$''',
+  '''^\s*"(?:\.CyDocBuild/agent-api\.md|AgentAPI\.md|DocData/text/(?:en|fr)/api-integration\.md)":\s*"[a-f0-9]{64}",?\s*$'''
+]

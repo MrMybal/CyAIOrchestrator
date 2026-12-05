@@ -1,3 +1,4 @@
+from fs_helpers import cleanup_temp
 import copy
 import json
 import os
@@ -64,7 +65,7 @@ class CoreTests(unittest.TestCase):
     def tearDown(self):
         self.engine.shutdown()
         self.store.close()
-        self.tmp.cleanup()
+        cleanup_temp(self.tmp)
 
     def test_create_project_outside_initial_root_and_persist(self):
         with tempfile.TemporaryDirectory() as other:

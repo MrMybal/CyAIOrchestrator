@@ -4,6 +4,7 @@ import json
 import secrets
 import threading
 import time
+from urllib.parse import urlsplit,parse_qs
 from .cymcp_sdk import LocalMcpEndpoint, access_config
 
 MODERN='2026-07-28'
@@ -12,9 +13,9 @@ LEGACY={'2025-11-25','2025-06-18'}
 class McpHttp:
     def __init__(self,service,token):
         self.endpoint=LocalMcpEndpoint(service);self.token=token
-        self.sessions={};self.lock=threading.Lock()
+        self.sessions={};self.clients={};self.lock=threading.Lock()
     def close(self):
-        with self.lock:self.sessions.clear()
+        with self.lock:self.sessions.clear();self.clients.clear()
         self.endpoint.close()
     def send(self,h,status,body=None,headers=None):
         payload=b'' if body is None else json.dumps(body,ensure_ascii=False).encode('utf-8')
@@ -82,7 +83,26 @@ class McpHttp:
                 if not isinstance(value,str):return self.send(h,400)
                 encoded='=?base64?'+base64.b64encode(value.encode()).decode()+'?='
                 if h.headers.get('Mcp-Name') not in {value,encoded}:return self.send(h,400)
-            scope='modern:'+secrets.token_hex(12)
+            clients=h.headers.get_all('CyAI-Mcp-Client',[])
+            query_clients=parse_qs(urlsplit(h.path).query,keep_blank_values=True).get('cyai_mcp_client',[])
+            if len(clients)>1 or len(query_clients)>1 or (clients and query_clients and clients!=query_clients):
+                return self.send(h,400)
+            # SDK McpClient accepts a URL but no arbitrary HTTP headers. Carry
+            # this client's opaque capability on its private transport URL.
+            clients=clients or query_clients
+            if clients and not clients[0]:return self.send(h,400)
+            client=clients[0] if clients else ''
+            with self.lock:
+                now=time.monotonic()
+                self.clients={k:v for k,v in self.clients.items() if now-v[0]<1800}
+                if client:
+                    entry=self.clients.get(client)
+                    if not entry or entry[1] is not endpoint:return self.send(h,404,{'error':'MCP client identity expired; reconnect.'})
+                else:
+                    client=secrets.token_hex(24)
+                    if len(self.clients)>=1024:self.clients.pop(min(self.clients,key=lambda k:self.clients[k][0]))
+                self.clients[client]=(now,endpoint)
+            scope='modern:'+client
         elif method=='initialize':
             if session:return self.send(h,400)
             scope='legacy:'+secrets.token_hex(24)
@@ -95,7 +115,7 @@ class McpHttp:
                 self.sessions[session]=(time.monotonic(),endpoint,entry[2])
             scope='legacy:'+session
         reply=endpoint.handle(request,scope)
-        headers={}
+        headers={'CyAI-Mcp-Client':client} if modern else {}
         if method=='initialize' and not modern and isinstance(reply,dict) and 'result' in reply:
             session=scope.removeprefix('legacy:')
             with self.lock:

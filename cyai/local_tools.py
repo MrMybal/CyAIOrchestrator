@@ -14,7 +14,8 @@ def run(url, headers, prompt, control, model=None, ollama=False):
     if ollama and getattr(control,'images',[]):messages[0]['images']=[im['data'] for im in control.images]
     if not ollama and getattr(control,'images',[]):
         messages[0]['content']=[{'type':'text','text':prompt}]+[{'type':'image_url','image_url':{'url':'data:'+im['mime']+';base64,'+im['data']}} for im in control.images]
-    tools=[{'type':'function','function':{'name':t['name'],'description':t['description'],'parameters':t['inputSchema']}} for t in TOOLS]
+    definitions=control.sdk_tools() if hasattr(control,'sdk_tools') else TOOLS
+    tools=[{'type':'function','function':{'name':t['name'],'description':t['description'],'parameters':t['inputSchema']}} for t in definitions]
     if getattr(control,'benchmark',False): tools=[]
     output=''
     totals={'input_tokens':0,'output_tokens':0}
@@ -76,7 +77,7 @@ def run(url, headers, prompt, control, model=None, ollama=False):
         for call in normalized:
             control.check();fn=call['function'];args=fn['arguments']
             if isinstance(args,str):args=json.loads(args)
-            if fn['name'] not in {t['name'] for t in TOOLS}:result={'isError':True,'error':'Outil inconnu.'}
+            if fn['name'] not in {t['name'] for t in definitions}:result={'isError':True,'error':'Outil inconnu.'}
             else:
                 control.emit('tool',{'tool':fn['name'],'arguments':args})
                 result=control.plugin_call(fn['name'],args)
