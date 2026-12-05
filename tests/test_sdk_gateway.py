@@ -17,10 +17,20 @@ class GatewayTests(unittest.TestCase):
         for endpoint in self.endpoints:endpoint.finalizer()
         self.fixture.tearDown()
     def endpoint(self,settings=None,**kwargs):
-        e=NativeEndpoint(self.s,access_config({'mcp':settings or {}}),**kwargs)
+        settings=settings or {}
+        settings={**settings,'discovery':{'code_mode':False,'documentation':{'enabled':False},**settings.get('discovery',{})}}
+        e=NativeEndpoint(self.s,access_config({'mcp':settings}),**kwargs)
         self.endpoints.append(e);return e
     def call(self,e,name,args=None,scope=None):
         return unwrap_result(e.request('tools/call',{'name':name,'arguments':args or {}},scope=scope))
+    def test_defaults_enable_code_mode_when_available_and_lazy_documentation(self):
+        e=NativeEndpoint(self.s,access_config({}));self.endpoints.append(e)
+        tools=e.request('tools/list')['tools']
+        self.assertEqual('cy_tools_execute' in {t['name'] for t in tools},bool(INFO.get('code_mode')))
+        docs=self.call(e,'cy_tools_search',{'view':'documentation','kind':'ai'})['documentation']
+        self.assertTrue(docs[0]['readable'])
+        self.assertNotIn('CyAI agent API guide',json.dumps(tools))
+
     def test_bootstrap_full_discovery_categories_and_exact_schema(self):
         e=self.endpoint();bootstrap=e.request('tools/list')['tools']
         self.assertEqual(len(bootstrap),5)

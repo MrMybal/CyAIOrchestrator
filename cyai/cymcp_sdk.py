@@ -84,9 +84,22 @@ def action_tools():
              'annotations':{'readOnlyHint':not op['write']}} for name,op in ACTIONS.items()]
 
 
+
+def discovery_config(settings,code_mode_available=True):
+    """Effective defaults; explicit user choices and custom documentation links survive."""
+    saved=settings.get('discovery',{})
+    if not isinstance(saved,dict):raise ValueError('MCP discovery settings must be an object')
+    docs=saved.get('documentation',{})
+    if not isinstance(docs,dict):raise ValueError('MCP documentation settings must be an object')
+    enabled=saved.get('code_mode',bool(code_mode_available))
+    if not isinstance(enabled,bool) or not isinstance(docs.get('enabled',True),bool):
+        raise ValueError('MCP discovery switches must be boolean')
+    return {**saved,'code_mode':enabled,'documentation':{'enabled':True,**docs}}
+
+
 def documentation_entries(settings):
-    config=settings.get('discovery',{}).get('documentation',{})
-    if not config or config.get('enabled',False) is False:return []
+    config=discovery_config(settings)['documentation']
+    if not config['enabled']:return []
     from .documentation import help_root
     root=help_root()
     entries=config.get('entries')
@@ -169,8 +182,7 @@ class NativeEndpoint:
         definitions=action_tools()+(APP_TOOLS+TOOLS if tools is None else tools)
         # Preserve the full host JSON Schema dialect for declared external tools.
         definitions=[{**tool,'hostSchemaValidation':True} if tool['name'].startswith('outil__') else tool for tool in definitions]
-        discovery=settings.get('discovery',{})
-        if not isinstance(discovery,dict):raise ValueError('MCP discovery settings must be an object')
+        discovery=discovery_config(settings,bool(self.lib.cyai_sdk_features()&1))
         if discovery.get('code_mode',False) and not self.lib.cyai_sdk_features()&1:
             raise RuntimeError('Code Mode was not compiled. Disable mcp.discovery.code_mode or rebuild with --code-mode.')
         options={**settings,'app_version':__version__,'code_mode':bool(discovery.get('code_mode',False)),

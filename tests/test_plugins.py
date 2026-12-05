@@ -31,7 +31,9 @@ class PluginTests(unittest.TestCase):
         from cyai.cymcp_sdk import sdk_info,unwrap_result
         tools={t['name'] for t in self.plugins.gateway('valid',{'method':'tools/list'})['tools']}
         if sdk_info()['available']:
-            self.assertEqual(tools,{'cy_tools_search','cy_tools_describe','cy_tools_call','cy_resources_read','cy_resources_grep'})
+            expected={'cy_tools_search','cy_tools_describe','cy_tools_call','cy_resources_read','cy_resources_grep'}
+            if sdk_info().get('code_mode'):expected.add('cy_tools_execute')
+            self.assertEqual(tools,expected)
             found=unwrap_result(self.plugins.gateway('valid',{'method':'tools/call','params':{'name':'cy_tools_search','arguments':{'category':'general','query':'plugin'}}}))
             self.assertEqual({t['name'] for t in found['tools']},{'list_plugins','read_plugin'})
         else:self.assertEqual(tools,{'list_plugins','read_plugin','cyai_actions','cyai_call'})

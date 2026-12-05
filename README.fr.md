@@ -13,8 +13,8 @@
     </td>
     <td width="300" align="right" valign="top">
       <p><sub>Licence de l'application</sub><br><a href="LICENSE"><strong>AGPL-3.0-only</strong></a></p>
-      <p><sub>Version</sub><br><a href="docs/release-0.2.66.fr.md"><strong>0.2.66</strong></a><br><strong>Alpha</strong></p>
-      <p><a href="https://github.com/MrMybal/CyAIOrchestrator/releases/download/v0.2.66/CyAIOrchestrator-Setup-0.2.66.exe"><strong>Télécharger</strong></a><br><sub>Windows x64 · installateur</sub></p>
+      <p><sub>Version</sub><br><a href="docs/release-0.2.68.fr.md"><strong>0.2.68</strong></a><br><strong>Alpha</strong></p>
+      <p><a href="https://github.com/MrMybal/CyAIOrchestrator/releases/download/v0.2.68/CyAIOrchestrator-0.2.68-win-x64-setup.exe"><strong>Télécharger</strong></a><br><sub>Windows x64 · installateur</sub></p>
     </td>
   </tr>
 </table>
@@ -23,13 +23,13 @@
 
 Un espace de travail local sous Windows pour utiliser des agents IA sur les fichiers de vos projets. Réunissez conversations, agents réutilisables, contexte partagé, tableaux de tâches et missions en arrière-plan, avec des connecteurs de fournisseurs ou des modèles locaux.
 
-> **Alpha · 0.2.66**
+> **Alpha · 0.2.68**
 >
-> Version destinée aux essais et aux retours. Certaines fonctionnalités peuvent être incomplètes et les parcours peuvent évoluer avant une version stable. Consultez les [notes de version et limitations documentées](docs/release-0.2.66.fr.md), ou [signalez un problème](https://github.com/MrMybal/CyAIOrchestrator/issues).
+> Version destinée aux essais et aux retours. Certaines fonctionnalités peuvent être incomplètes et les parcours peuvent évoluer avant une version stable. Consultez les [notes de version et limitations documentées](docs/release-0.2.68.fr.md), ou [signalez un problème](https://github.com/MrMybal/CyAIOrchestrator/issues).
 
 [![Conversation de projet avec une réponse IA, les membres de l'équipe et le champ de rédaction](Documentation/DocData/assets/images/conversation-fr.png)](Documentation/DocData/assets/images/conversation-fr.png)
 
-> **Sources de préversion 0.2.67 :** l’intégration de CyMCPSDK 0.8.0 et CyInstaller est disponible dans ce dépôt. Le téléchargement publié reste 0.2.66 tant que la nouvelle release signée n’est pas publiée. Consultez le [guide d’intégration et de paquetage local](docs/cymcpsdk-cyinstaller.md).
+> **0.2.68 :** Code Mode embarqué et l’index documentaire à la demande sont activés par défaut avec CyMCPSDK 0.8.0. Les mises à jour Windows utilisent CyInstaller. Consultez le [guide d’intégration et de paquetage](docs/cymcpsdk-cyinstaller.md).
 
 > [Intégration CyModelHub](docs/cymodelhub.md) : le client C++ natif sélectionne et charge les chemins GGUF partagés sans copier les poids. CyModelHub reste une installation séparée.
 
@@ -68,7 +68,7 @@ Une conversation d'orchestration permet de préparer un graphe de tâches avec l
 
 L'installateur publié cible **Windows x64**. Il contient l'application et son runtime Python. Le [runtime Microsoft Edge WebView2](https://developer.microsoft.com/en-us/microsoft-edge/webview2/#download-section) doit être disponible ; l'exécutable d'installation n'est pas signé numériquement. Aucun installateur Linux ou macOS n'est publié pour cette version.
 
-1. [Téléchargez CyAI Orchestrator 0.2.66](https://github.com/MrMybal/CyAIOrchestrator/releases/download/v0.2.66/CyAIOrchestrator-Setup-0.2.66.exe). La [page de la version](https://github.com/MrMybal/CyAIOrchestrator/releases/tag/v0.2.66) fournit aussi la somme de contrôle SHA-256.
+1. [Téléchargez CyAI Orchestrator 0.2.68](https://github.com/MrMybal/CyAIOrchestrator/releases/download/v0.2.68/CyAIOrchestrator-0.2.68-win-x64-setup.exe). La [page de la version](https://github.com/MrMybal/CyAIOrchestrator/releases/tag/v0.2.68) fournit aussi la somme de contrôle SHA-256.
 2. Exécutez l'installateur pour votre compte Windows, puis ouvrez **CyAI Orchestrator** depuis son raccourci. Les mises à jour conservent la configuration existante et la version installée précédente. Les données de l'application sont stockées séparément des fichiers du programme.
 3. Ouvrez **Paramètres → Connecteurs** pour configurer un fournisseur, ou **Paramètres → Modèles locaux** pour télécharger ou importer un modèle. Les agents natifs nécessitent leur propre CLI et authentification ; les fournisseurs API nécessitent des identifiants et du crédit API. Utilisez une clé du projet API recevant vos crédits. Certaines offres éligibles proposent des avantages de crédits API à activer chez le fournisseur. Les connecteurs API directs OpenAI et Claude ne nécessitent aucun CLI.
 4. Ajoutez un dossier de projet existant et commencez une conversation. Choisissez la langue de l'interface dans **Paramètres → Apparence** si nécessaire.
@@ -165,6 +165,6 @@ Ce tableau répertorie les principaux composants et leur portée ; il ne remplac
 
 - [Présentation](https://mrmybal.github.io/CyAIOrchestrator/?lang=fr) — captures, parcours et manuel bilingue complet.
 - [Documentation](https://mrmybal.github.io/CyAIOrchestrator/#/fr/start) — le lecteur HTML publié, également embarqué pour une utilisation hors ligne.
-- [English README](README.md) · [Notes de version](docs/release-0.2.66.fr.md)
+- [English README](README.md) · [Notes de version](docs/release-0.2.68.fr.md)
 - [Dépôt des sources](https://github.com/MrMybal/CyAIOrchestrator) · [Versions publiées](https://github.com/MrMybal/CyAIOrchestrator/releases) · [Suivi des problèmes](https://github.com/MrMybal/CyAIOrchestrator/issues)
 - [Référence des connecteurs](docs/connectors.md) · [Référence des plugins](docs/plugins.md) · [Guide de localisation](docs/localization.md) — références techniques en anglais.

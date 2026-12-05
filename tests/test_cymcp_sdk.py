@@ -165,6 +165,16 @@ class SdkHttpTests(unittest.TestCase):
         self.assertEqual(self.request('/.well-known/cymcp',headers={'Host':'attacker.example'})[0],403)
 
 class ProfileTests(unittest.TestCase):
+    def test_discovery_defaults_preserve_saved_choices_and_compiled_out_mode(self):
+        from cyai.cymcp_sdk import discovery_config
+        self.assertTrue(discovery_config({})['code_mode'])
+        self.assertTrue(discovery_config({})['documentation']['enabled'])
+        self.assertFalse(discovery_config({},False)['code_mode'])
+        saved={'discovery':{'code_mode':False,'documentation':{'enabled':False,'entries':[]}}}
+        before=copy.deepcopy(saved)
+        self.assertEqual(discovery_config(saved),saved['discovery'])
+        self.assertEqual(saved,before)
+
     def test_defaults_and_legacy_explicit_profile(self):
         self.assertEqual(access_config({})['profile'],'free')
         saved={'mcp_access_profile':'protected_access','unrelated':{'x':1}}

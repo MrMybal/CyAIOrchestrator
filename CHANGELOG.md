@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.68] - 2026-12-05
+<!-- cyinstaller: severity=recommended -->
+
+- Enable embedded Code Mode and the on-demand documentation index by default; retain explicit opt-outs and access profiles.
+- Include CyMCPSDK 0.8.0, native result grep, category discovery, private CLI sessions and shared CyInsight instrumentation.
+- Publish the Windows update through a locally built, signed CyInstaller release; no GitHub Actions build is used.
+
+
 ## [0.2.67] - 2026-11-27
 <!-- cyinstaller: severity=recommended -->
 

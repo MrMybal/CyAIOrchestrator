@@ -5,7 +5,7 @@ description: Register tools, expose them deliberately and follow their jobs.
 section: Files, media & integrations
 parent: extensions
 order: 18
-revision: 4
+revision: 5
 ---
 
 
@@ -38,7 +38,7 @@ Choose the profile under **Settings → MCP**. A missing saved choice means **Fr
 
 ## On-demand tools, results and documentation {#discovery}
 
-In **Settings → MCP**, enable **Code Mode** to expose optional embedded JavaScript, or **On-demand documentation** to expose guide and manual links. Both options are off initially. Code Mode is unavailable in builds compiled without it; the ordinary five-tool gateway remains usable.
+In **Settings → MCP**, enable **Code Mode** to expose optional embedded JavaScript, or **On-demand documentation** to expose guide and manual links. Both options are enabled by default in 0.2.68; saved opt-outs are preserved. Code Mode is unavailable in builds compiled without it; the ordinary five-tool gateway remains usable.
 
 Agents receive five discovery tools instead of every full schema. Search categories with cy_tools_search and view:categories, then restrict category and load an individual schema with cy_tools_describe. Business functions use domain.action names; the original scopes and access profile still apply. Legacy tool names remain callable.
 

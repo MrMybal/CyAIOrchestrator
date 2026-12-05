@@ -220,8 +220,10 @@ class Service:
             if action=='update_open':return updater.show_window()
             return updater.status()
         if action=='mcp_access_state':
-            from .cymcp_sdk import access_config,sdk_info
-            return {**access_config(self.config),'sdk':sdk_info(),'path':'/mcp','advertisement':'/.well-known/cymcp'}
+            from .cymcp_sdk import access_config,sdk_info,discovery_config
+            settings=access_config(self.config);info=sdk_info()
+            return {**settings,'discovery':discovery_config(settings,info.get('code_mode',False)),
+                    'sdk':info,'path':'/mcp','advertisement':'/.well-known/cymcp'}
         if action=='mcp_access_set':
             from .cymcp_sdk import access_config
             proposed={**self.config.get('mcp',{}),'profile':data['profile']}

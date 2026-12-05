@@ -1,6 +1,6 @@
 # CyMCPSDK and CyInstaller integration
 
-The 0.2.67 source preview adds a native CyMCPSDK adapter and delegates desktop updates to CyInstaller. All generation, builds and acceptance checks run locally; no GitHub workflow is required or dispatched.
+The 0.2.68 release adds a native CyMCPSDK adapter and delegates desktop updates to CyInstaller. All generation, builds and acceptance checks run locally; no GitHub workflow is required or dispatched.
 
 ## SDK source and build
 
@@ -76,7 +76,7 @@ python scripts/build_release.py --engine-dir C:/tools/CyInstaller --key C:/priva
 
 The first integration's signing key is stored outside this checkout under the current user's LocalAppData `CyInstallerSigning/CyAIOrchestrator/`. Only its public key is in the manifest. Preserve and securely back up that private key; future releases must use it, or the engine's explicit publisher-key rotation protocol. The packaging command refuses an in-repository key and an incomplete payload. It validates the current manual and SDK provenance and includes the console CLI, native adapter and notices. CyInstaller creates `_cyinstall` and its receipt during installation; the build never fabricates those files.
 
-The output `releases/v0.2.67/` contains offline setup, payload, online setup, engine archive, application manifest, `update.json`, detached signature and checksums. Keep the complete generated set together. The EXE is not Authenticode-signed. Publishing and running a workflow are separate actions: this integration does neither. Online checks need a public signed release in `source.github`; the old 0.2.66 release is not that signed update feed.
+The output `releases/v0.2.68/` contains offline setup, payload, online setup, engine archive, application manifest, `update.json`, detached signature and checksums. Keep the complete generated set together. The EXE is not Authenticode-signed. Release 0.2.68 is built and published locally through the GitHub API, with commit-level workflow skipping; no GitHub Actions build is used. Online checks need a public signed release in `source.github`; the old 0.2.66 release is not that signed update feed.
 
 For an existing installation, stop its work and use the offline setup in the new empty directory. Existing configuration pointers and external project/data paths remain valid. No old uninstaller or destructive migration hook runs automatically. Back up configuration and projects independently, and keep the old program directory until the new installation is verified.
 
@@ -101,13 +101,13 @@ The existing MCP settings form has Code Mode and on-demand documentation checkbo
       "mcp": {
         "profile": "free",
         "discovery": {
-          "code_mode": false,
+          "code_mode": true,
           "documentation": {"enabled": true}
         }
       }
     }
 
-Omitted profile still means Free; no saved profile/grant is rewritten. Both discovery options are initially disabled. Search and categories remain available regardless. Agent grants combine the active SDK policy with conversation approvals, planning/benchmark restrictions and project scopes. Existing CLI connections use native MCP through the stdio relay; direct APIs use gateway function tools, local models use their supported function-calling transport. No unsupported dynamic-tool attachment is substituted for a CLI.
+Omitted profile still means Free; no saved profile/grant is rewritten. Both discovery options default to enabled in 0.2.68; explicit opt-outs are preserved. Code Mode defaults off automatically in a build compiled without the interpreter. Search and categories remain available regardless. Agent grants combine the active SDK policy with conversation approvals, planning/benchmark restrictions and project scopes. Existing CLI connections use native MCP through the stdio relay; direct APIs use gateway function tools, local models use their supported function-calling transport. No unsupported dynamic-tool attachment is substituted for a CLI.
 
 With documentation enabled, omitting entries selects the bundled agent guide, the English/French visual CyDoc reader links, and readable text copies of manual pages. Custom entries use the SDK fields id/title/uri/kind/format/mime_type/description/language/version. Supported format labels include cydoc, markdown, html, pdf, openapi and custom labels. The SDK indexes links, not remote contents. An optional read_path explicitly authorizes a bundled Documentation file; outside files are rejected. No guide body is loaded by bootstrap or index discovery. Text snapshots are loaded lazily, checked for changes and read through the shared ResourceRegistry. Empty entries disables the index.
 

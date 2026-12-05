@@ -5,8 +5,8 @@ description: Enregistrer les outils, les exposer et suivre leurs jobs.
 section: Fichiers, médias et intégrations
 parent: extensions
 order: 18
-revision: 4
-sourceRevision: 4
+revision: 5
+sourceRevision: 5
 ---
 
 
@@ -39,7 +39,7 @@ Choisissez le profil dans **Paramètres → MCP**. Sans choix enregistré, **Fre
 
 ## Outils, résultats et documentation à la demande {#discovery}
 
-Dans **Paramètres → MCP**, activez **Code Mode** pour exposer le JavaScript embarqué optionnel, ou **Documentation à la demande** pour exposer les liens du guide et du manuel. Ces deux options sont désactivées initialement. Une version compilée sans Code Mode conserve la passerelle ordinaire de cinq outils.
+Dans **Paramètres → MCP**, activez **Code Mode** pour exposer le JavaScript embarqué optionnel, ou **Documentation à la demande** pour exposer les liens du guide et du manuel. Ces deux options sont activées par défaut dans la version 0.2.68 ; les désactivations enregistrées sont conservées. Une version compilée sans Code Mode conserve la passerelle ordinaire de cinq outils.
 
 Les agents reçoivent cinq outils de découverte au lieu de tous les schémas complets. Recherchez les catégories avec cy_tools_search et view:categories, puis limitez category et chargez un schéma avec cy_tools_describe. Les fonctions métier portent des noms domaine.action ; leurs périmètres et le profil d’accès restent applicables. Les anciens noms d’outils restent appelables.
 

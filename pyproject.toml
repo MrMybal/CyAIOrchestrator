@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "CyAIOrchestrator"
-version = "0.2.67"
+version = "0.2.68"
 description = "Local, persistent multi-agent orchestration"
 license = "AGPL-3.0-only"
 license-files = ["LICENSE", "native/CyMCPSDK-LICENSE", "native/CyMCPSDK-THIRD_PARTY_NOTICES.md", "native/licenses/*", ".cyinstaller/notices/*", "Documentation/DocData/CyDoc-LICENSE.txt", "cyai/web/three/LICENSE.txt", "cyai/web/cymd/LICENSE.txt", "cyai/web/cyannota/LICENSE.txt", "cyai/web/cyannota/THIRD_PARTY_NOTICES.txt", "cyai/integrations/cytask/LICENSE"]
@@ -29,6 +29,9 @@ include = ["cyai*"]
 
 # The generated manual is installed whole; authoring tools are never runtime data.
 [tool.setuptools.data-files]
-"Documentation" = ["Documentation/Documentation.html", "Documentation/DocAI.md"]
+"Documentation" = ["Documentation/Documentation.html", "Documentation/DocAI.md", "Documentation/AgentAPI.md"]
 "Documentation/DocData" = ["Documentation/DocData/*.*"]
 "Documentation/DocData/assets/images" = ["Documentation/DocData/assets/images/*"]
+
+"Documentation/DocData/text/en" = ["Documentation/DocData/text/en/*.md"]
+"Documentation/DocData/text/fr" = ["Documentation/DocData/text/fr/*.md"]
