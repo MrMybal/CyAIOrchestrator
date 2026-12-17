@@ -125,7 +125,7 @@ def make_server(service, port=8766, token=None):
                             return self.send(404, {'error':'Fichier CyAnnota absent.'})
                         return self.send(200,file.read_bytes(),mimetypes.guess_type(file.name)[0] or 'application/octet-stream',embedded=True)
                     name = "index.html" if path == "/" else path.lstrip("/")
-                    if name not in {"index.html", "app.js", "api-connectors.js", "app-lifecycle.js", "help.js", "project.js", "plugins.js", "workspace.js", "annotation.js", "intelligence.js", "analytics.js", "styles.css", "i18n.js", "tabs.js", "teams.js", "board.js", "methods.js", "channels.js", "method-editor.js", "method-writer.js", "method-lab.js", "team-lead.js", "spaces.js", "voice.js", "local-models.js", "media.js", "mesh-viewer.js", "cymd-editor.js"}:
+                    if name not in {"index.html", "app.js", "api-connectors.js", "context-gauge.js", "app-lifecycle.js", "help.js", "project.js", "plugins.js", "workspace.js", "annotation.js", "intelligence.js", "analytics.js", "styles.css", "i18n.js", "tabs.js", "teams.js", "board.js", "methods.js", "channels.js", "method-editor.js", "method-writer.js", "method-lab.js", "team-lead.js", "spaces.js", "voice.js", "local-models.js", "media.js", "mesh-viewer.js", "cymd-editor.js"}:
                         return self.send(404, {"error": "Introuvable."})
                     file = webroot / name
                     mime = {".js": "text/javascript", ".html": "text/html", ".css": "text/css"}[file.suffix]

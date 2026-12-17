@@ -921,7 +921,7 @@ class Voice:
         def run(progress):
             settings = self.settings()
             if item['kind'] == 'stt_runtime':
-                from .connectors import request_json
+                from .local_models import request_json
                 releases = request_json('https://api.github.com/repos/ggml-org/whisper.cpp/releases?per_page=10', headers={'User-Agent': 'CyAI'})
                 release = next((r for r in releases if any(a['name'] == item['asset'] for a in r['assets'])), None)
                 if not release:

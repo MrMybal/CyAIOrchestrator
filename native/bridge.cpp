@@ -194,7 +194,7 @@ EXPORT const char* cyai_sdk_error() {return last_error.c_str();}
 EXPORT const char* cyai_sdk_version() {return cymcp::version;}
 EXPORT const char* cyai_sdk_revision() {return CYAI_SDK_REVISION;}
 EXPORT int cyai_sdk_features() {
-    return 4
+    return 4 | 8 // owned callback buffers, AI provider/HTTP/process bridge
 #ifdef CYMCP_HAS_CODE_MODE
     | 1
 #endif
@@ -204,6 +204,7 @@ EXPORT int cyai_sdk_features() {
     ;
 }
 EXPORT void cyai_sdk_free(void* bytes) {std::free(bytes);}
+#include "ai_bridge.hpp"
 EXPORT void* cyai_mcp_create(const char* tools,const char* options,HostCallback callback,HostRelease release) {
     try {last_error.clear();return new Endpoint(parse_json(tools,provider_message_limit),parse_json(options,provider_message_limit),callback,release);}
     catch(const std::exception& e){last_error=e.what();return nullptr;}

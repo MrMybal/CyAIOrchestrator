@@ -4,7 +4,7 @@ The 0.2.68 release adds a native CyMCPSDK adapter and delegates desktop updates 
 
 ## SDK source and build
 
-CyMCPSDK **0.8.0** is pinned to **721df76c33e49d7d7b05bb55dc388e2b2207184b**. `scripts/build_cymcpsdk.py` first uses the local checkout supplied by `--source` (default `D:/_Project/CyMCPSDK`); if absent, it clones the official repository into the ignored build directory. It checks the exact revision and clean tracked sources before configuring CMake. It builds Core, Platform, Http, MCP, AI and Local, the SDK examples/CLI and offline tests. The application adapter links MCP/Http/Core/Platform; existing Python chat providers remain in place.
+CyMCPSDK **0.8.0** is pinned to **721df76c33e49d7d7b05bb55dc388e2b2207184b**. `scripts/build_cymcpsdk.py` first uses the local checkout supplied by `--source`. If the checkout is missing, it clones the official repository into the ignored build directory. It checks the exact revision and clean tracked sources before configuring CMake. It builds Core, Platform, Http, MCP, AI and Local, the SDK examples/CLI and offline tests. The application adapter links CyMCP::AI alongside MCP, HTTP, Core and Platform. See the [provider integration notes](cymcpsdk-ai.md) for SDK requirements and host-side permissions.
 
 ```powershell
 .\.desktop-venv\Scripts\python.exe scripts/build_cymcpsdk.py --test
@@ -69,7 +69,7 @@ Build the desktop payload, then produce the complete signed release:
 
 ```powershell
 .\Build-Desktop.ps1
-.\.desktop-venv\Scripts\python.exe scripts/build_release.py --engine-dir D:/_Project/CyInstaller/build/bin/Release
+.\.desktop-venv\Scripts\python.exe scripts/build_release.py --engine-dir ../CyInstaller/build/bin/Release
 # Subsequent release, with the same app ID and publisher trust:
 python scripts/build_release.py --engine-dir C:/tools/CyInstaller --key C:/private/publisher.key --previous C:/releases/v0.2.67/update.json
 ```

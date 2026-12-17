@@ -29,7 +29,9 @@ class Engine:
         self.worker = threading.Thread(target=self._work, name="cyai-worker", daemon=True)
         self.worker.start()
 
-    def create(self, spec):
+    def create(self, spec, *, compact_session=None):
+        if 'compact_session' in spec:
+            raise ValueError('Utilisez la commande de compactage du chat.')
         conversation = self.store.one("SELECT * FROM conversations WHERE id=?", (spec["conversation_id"],))
         if conversation["archived"]:
             raise ValueError("Désarchivez la conversation avant de continuer.")
@@ -77,10 +79,13 @@ class Engine:
             for wired in step.get("inputs", []):
                 if not isinstance(wired, dict) or type(wired.get("from")) is not int or not 0 <= wired["from"] < index                         or wired["from"] not in step.get("depends_on", list(range(index))):
                     raise ValueError("Une entrée branchée doit venir d’une étape précédente dont celle-ci dépend.")
-            build_context(self.store, conversation["id"], step["instruction"], spec.get("context", {}), self.context_chars)
+            if not compact_session:
+                build_context(self.store, conversation["id"], step["instruction"], spec.get("context", {}), self.context_chars)
         request_key = spec.get("request_key") or uid()
         id = uid()
         clean = self.secrets.redact(spec)
+        if compact_session:
+            clean['compact_session'] = compact_session
         with self.lock, self.store.transaction() as db:
             previous = db.execute("SELECT id,spec FROM missions WHERE request_key=?", (request_key,)).fetchone()
             if previous:
@@ -96,6 +101,8 @@ class Engine:
                 model = step.get("model") or self.connectors[step["connector"]].config.get("model", "")
                 db.execute("INSERT INTO steps(id,mission_id,position,name,connector,model,instruction,status) VALUES(?,?,?,?,?,?,?,?)",
                            (uid(), id, i, step.get("name", f"Étape {i+1}")[:120], step["connector"], model, step["instruction"], "pending"))
+            if compact_session:
+                return id  # Maintenance uses the normal worker and cost ledger, without a chat turn.
             message_id=self.store.message(conversation["id"], "user", clean.get("message") or "\n\n".join(s["instruction"] for s in clean["steps"]), db=db,
                                         input="voice" if clean.get("input") == "voice" else "")
             for file_id in clean.get('context',{}).get('file_ids',[]):
@@ -190,6 +197,8 @@ class Engine:
 
     def _approval(self, mission_id, step_id, data, control):
         def automatically_allowed():
+            if data.get('manual_only'):
+                return False
             row = self.store.one('SELECT c.agent_settings,c.internal_parent_id FROM conversations c JOIN missions m ON m.conversation_id=c.id WHERE m.id=?',(mission_id,))
             if row['internal_parent_id']:
                 row=self.store.one('SELECT agent_settings FROM conversations WHERE id=?',(row['internal_parent_id'],))
@@ -321,7 +330,18 @@ class Engine:
         try:
             control.check()
             root = self.policy.project(project["root"])
-            conversation = self.store.one('SELECT workdirs,title,mode,agent_settings FROM conversations WHERE id=?',(conversation_id,))
+            conversation = self.store.one('SELECT workdirs,title,mode,agent_settings,member_id,profile_id,summary,summary_seq FROM conversations WHERE id=?',(conversation_id,))
+            control.redact = self.secrets.redact
+            control.cost_store, control.mission_id, control.step_id = self.store, id, step['id']
+            control.mission_limit_usd = getattr(self, 'mission_limit_usd', 0)
+            profile = spec['steps'][step['position']].get('profile_id') or conversation['profile_id']
+            if conversation['member_id'] and not spec['steps'][step['position']].get('profile_id'):
+                member = self.store.rows('SELECT profile_id FROM team_members WHERE id=?', (conversation['member_id'],))
+                if member:
+                    profile = member[0]['profile_id']
+            profiles = self.store.rows('SELECT name FROM agent_profiles WHERE id=?', (profile,)) if profile else []
+            control.cost_agent = profile if profiles else step['connector']
+            control.cost_label = profiles[0]['name'] if profiles else step['connector']
             control.access = json.loads(conversation['agent_settings'] or '{}').get('agent_access') or getattr(self, 'access_default', 'project')
             control.workdirs = [self.policy.project(p) for p in json.loads(conversation['workdirs'])]
             control.protected_roots = [str(p) for p in self.policy.protected_roots]  # CyAI's own data, never for agents.
@@ -388,10 +408,34 @@ class Engine:
             control.service_tier=step_settings.get('service_tier',settings.get('service_tier','')) if step['connector']=='codex' else ''
             self.store.event(id,step['id'],'model_settings',{'effort':control.effort or 'défaut','service_tier':control.service_tier or 'défaut'})
             sessions = self.store.rows("SELECT * FROM sessions WHERE conversation_id=? AND connector=? AND model=? AND purpose=? ORDER BY rowid DESC", (conversation_id, step["connector"], step["model"],purpose))
+            if spec.get('compact_session'):
+                from .api_manual import execute
+                execute(self.store,connector,control,connector_root,step,settings,
+                        sessions[0] if sessions else None,spec['compact_session'])
+                return
             restart = bool(settings.get('fresh_session'))
-            if settings.get('auto_compact') and sessions and not (getattr(connector,'api_direct',False) and connector.config.get('compaction_mode')=='auto'):
-                since = self.store.one('SELECT COALESCE(SUM(LENGTH(content)),0) AS n FROM messages WHERE conversation_id=?', (conversation_id,))['n']
-                restart = restart or since > int(options.get('context_chars',self.context_chars)) * .7
+            plan = None
+            compacted_locally = False
+            if step['connector'] in {'openai','anthropic'} and getattr(connector,'api_direct',False):
+                from .api_compaction import Plan, resolve, session_state
+                choice = settings.get('api_compaction',{}).get(step['connector'])
+                plan = resolve(connector,step['model'],choice)
+                if choice:
+                    settings['auto_compact'] = plan.mode == 'local'
+                if plan.mode == 'local':
+                    if control.benchmark or not settings.setdefault('auto_compact',True):
+                        plan = Plan('off',plan.window,None)
+                control.api_compaction = plan
+            if settings.get('auto_compact') and sessions and (not plan or plan.mode == 'local'):
+                if plan and plan.mode == 'local':
+                    limit = options.get('context_chars',settings.get('context_chars',self.context_chars))
+                    compacted_locally = (not restart and not spec.get('crash_recovery')
+                                         and options.get('message_ids') is None
+                                         and plan.resume_from_summary(conversation,sessions[0],limit))
+                    restart = restart or compacted_locally
+                else:
+                    since = self.store.one('SELECT COALESCE(SUM(LENGTH(content)),0) AS n FROM messages WHERE conversation_id=?', (conversation_id,))['n']
+                    restart = restart or since > int(options.get('context_chars',self.context_chars)) * .7
             recover_step=purpose.startswith('execution:')
             if not sessions or (options.get("message_ids") is not None and not recover_step) or (restart and not spec.get('crash_recovery')):
                 session_id = uid()
@@ -405,10 +449,9 @@ class Engine:
                 options["message_ids"] = list(dict.fromkeys(options["message_ids"] + [m["id"] for m in dependency_messages]))
             # Manual selection means a fresh native session: omitted material must not survive invisibly.
             native_id = session["native_id"] if options.get("message_ids") is None or recover_step else None
-            if getattr(connector,'api_direct',False):
+            if plan is not None:
                 from .api_connectors import can_resume
-                try:state=json.loads(session.get('api_state') or '{}')
-                except ValueError:state={}
+                state=session_state(session) or {}
                 if native_id and not can_resume(connector,native_id,state,connector_root,step['model'],settings.get('instructions','')):native_id=None
                 control.api_state=state if native_id else {}
                 control.api_session_id='api-'+session['id']
@@ -463,6 +506,10 @@ class Engine:
             from .media import context_media
             control.images,_=context_media(self.store,conversation_id,options.get('file_ids',[]))
             control.emit = emit
+            if compacted_locally:
+                # The first resumed input measures the new context. No separate
+                # model pass is charged for reusing an existing local summary.
+                control.local_compaction_before=session_state(sessions[0]).get('context_tokens')
             control.approve = (lambda data: False) if control.planning else lambda data: self._approval(id, step["id"], data, control)
             try:
                 result = self.secrets.redact(connector.run(context["text"], connector_root, step["model"], native_id, control))

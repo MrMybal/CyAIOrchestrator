@@ -8,18 +8,17 @@ import json
 import os
 import queue
 import shutil
-import signal
+from functools import partial
 import socket
 import subprocess
 import threading
 import time
 import tomllib
-import urllib.error
 import urllib.parse
-import urllib.request
 from pathlib import Path
 from typing import Protocol
 
+from . import sdk_ai
 from .security import scoped_path, scoped_workspace
 
 
@@ -86,30 +85,15 @@ def executable(value):
 
 
 def stop_process(proc):
-    if proc.poll() is not None:
-        return
-    if os.name == "nt":
-        subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True,
-                       creationflags=subprocess.CREATE_NO_WINDOW, timeout=10)
-    else:
-        os.killpg(proc.pid, signal.SIGTERM)
-    try:
-        proc.wait(timeout=5)
-    except subprocess.TimeoutExpired:
-        proc.kill()
+    if proc.poll() is None:
+        proc.terminate()
 
 
 def spawn(args, root, env=None):
-    process_env = os.environ.copy()
-    # Nested orchestrators must not inherit the MCP bearer token or unrelated API keys.
-    for name in list(process_env):
-        if name.startswith("CYAI_") or name.endswith("_API_KEY"):
-            process_env.pop(name, None)
-    process_env.update(env or {})
-    return subprocess.Popen(args, cwd=root, env=process_env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                            stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace", bufsize=1,
-                            creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
-                            start_new_session=os.name != "nt")
+    # sdk_ai.child_environment masks CYAI_*, *_API_KEY and *_AUTH_TOKEN
+    # even for caller-supplied values. Only the exact built-in loopback
+    # relay receives its explicit, mission-scoped plugin URL and token.
+    return sdk_ai.Process(args,root,env)
 
 
 class JsonProcess:
@@ -452,9 +436,10 @@ class Codex(Base):
 
 class ClaudeCode(Base):
     def models(self):
-        from claude_agent_sdk import ClaudeSDKClient, ClaudeAgentOptions
+        from claude_agent_sdk import ClaudeAgentOptions
+        from .sdk_claude import client_for
         async def discover():
-            async with ClaudeSDKClient(options=ClaudeAgentOptions(cli_path=self.auth_cli(), tools=[], setting_sources=[], strict_mcp_config=True)) as client:
+            async with client_for(ClaudeAgentOptions(cli_path=self.auth_cli(), tools=[], setting_sources=[], strict_mcp_config=True)) as client:
                 info=await client.get_server_info()
                 models=(info or {}).get('models',[])
                 if not models:
@@ -482,9 +467,7 @@ class ClaudeCode(Base):
     def auth_status(self):
         cli = self.auth_cli()
         try:
-            result = subprocess.run([cli, "auth", "status"], capture_output=True,
-                text=True, encoding="utf-8", errors="replace", timeout=12,
-                creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)
+            result = sdk_ai.capture([cli, "auth", "status"],timeout=12)
         except subprocess.TimeoutExpired:
             return {'status':'error','cli_path':cli,'detail':'Le CLI Claude ne répond pas après 12 secondes. Fermez une connexion CLI bloquée puis cliquez sur Tester.'}
         try:
@@ -510,7 +493,8 @@ class ClaudeCode(Base):
         return {"status": "installed", "detail": "SDK présent ; connexion Claude Code à vérifier.", "capabilities": ["sessions", "resume", "stream", "cancel", "approvals", "file_tools"]}
 
     def run(self, prompt, root, model, native_id, control):
-        from claude_agent_sdk import ClaudeSDKClient, ClaudeAgentOptions, PermissionResultAllow, PermissionResultDeny, HookMatcher
+        from .sdk_claude import client_for
+        from claude_agent_sdk import ClaudeAgentOptions, PermissionResultAllow, PermissionResultDeny, HookMatcher
 
         async def run():
             async def result_hook(data, tool_use_id, context):
@@ -549,7 +533,7 @@ class ClaudeCode(Base):
                                          setting_sources=[], mcp_servers=getattr(control,'mcp_servers',{}), strict_mcp_config=True, include_partial_messages=True,
                                          hooks={"PreToolUse": [HookMatcher(hooks=[scope_hook])], "PostToolUse": [HookMatcher(hooks=[result_hook])]}, stderr=lambda line: None)
             result = ""
-            async with ClaudeSDKClient(options=options) as client:
+            async with client_for(options) as client:
                 if getattr(control,'images',[]):
                     async def image_prompt():
                         yield {'type':'user','message':{'role':'user','content':[{'type':'text','text':prompt}]+[{'type':'image','source':{'type':'base64','media_type':im['mime'],'data':im['data']}} for im in control.images]}}
@@ -603,24 +587,16 @@ class ClaudeCode(Base):
         return asyncio.run(run())
 
 
-def request_json(url, body=None, headers=None, method=None, timeout=20):
-    req = urllib.request.Request(url, data=json.dumps(body).encode() if body is not None else None,
-                                 headers={"Content-Type": "application/json", **(headers or {})}, method=method)
-    with urllib.request.urlopen(req, timeout=timeout) as response:
-        data = response.read()
-        return json.loads(data) if data else {}
-
-
 class OpenCode(Base):
     def models(self):
-        output = subprocess.run(executable(self.config.get("executable", "opencode")) + ["models"], capture_output=True, text=True,
-                                timeout=20, creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)
+        output = sdk_ai.capture(executable(self.config.get("executable", "opencode")) + ["models"])
         if output.returncode:
             raise ValueError("OpenCode ne peut pas lister les modèles.")
         return [{"id": s.strip()} for s in output.stdout.splitlines() if "/" in s]
 
     def run(self, prompt, root, model, native_id, control):
         import secrets
+        request_json = partial(sdk_ai.request_json,control=control)
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))
             port = sock.getsockname()[1]
@@ -647,8 +623,8 @@ class OpenCode(Base):
                 raise RuntimeError("OpenCode ne démarre pas.")
             session_id = native_id or request_json(base + "/session", {"title": getattr(control,"conversation_title","CyAI Orchestrator")}, headers)["id"]
             control.emit("session", {"native_id": session_id})
-            if getattr(control,'conversation_title',''):
-                request_json(base + f"/session/{session_id}", {'title':control.conversation_title}, headers, method='PATCH')
+            # CyMCPSDK 0.8 has no PATCH. Creation sets the title. Resuming
+            # retains the original OpenCode title rather than failing the turn.
             previous = request_json(base + f"/session/{session_id}/message", headers=headers)
             seen = {m["info"]["id"] for m in previous}
             body = {"parts": [{"type": "text", "text": prompt}]}
@@ -664,7 +640,7 @@ class OpenCode(Base):
                 control.check()
                 try:
                     pending = request_json(base + "/permission", headers=headers)
-                except urllib.error.HTTPError as e:
+                except sdk_ai.HTTPError as e:
                     raise RuntimeError("Version OpenCode incompatible : endpoint /permission absent.") from e
                 for item in pending:
                     if item.get("sessionID") == session_id and item["id"] not in handled:
@@ -698,7 +674,7 @@ class OpenCode(Base):
         finally:
             if session_id:
                 try:
-                    request_json(base + f"/session/{session_id}/abort", {}, headers, timeout=2)
+                    sdk_ai.request_json(base + f"/session/{session_id}/abort", {}, headers, timeout=2)
                 except OSError:
                     pass
             stop_process(proc)
@@ -718,8 +694,8 @@ class Anthropic(Base):
                 "capabilities": ["stream", "cancel", "models", "app_file_tools", "approvals", "sessions", "compaction"], "native_resume": True}
 
     def models(self):
-        result = request_json("https://api.anthropic.com/v1/models?limit=100", headers=self.headers())
-        return [{"id": m["id"], "name": m.get("display_name")} for m in result["data"]]
+        from .api_compaction import catalog
+        return catalog(self,sdk_ai.models("anthropic",self.headers()["x-api-key"]))
 
     api_direct = True
     def run(self, prompt, root, model, native_id, control):
@@ -740,30 +716,13 @@ class Ollama(Base):
         return {"status": "configured", "detail": "Endpoint local configuré ; disponibilité à tester.", "capabilities": ["models", "stream", "cancel"], "native_resume": False}
 
     def models(self):
-        return [{"id": m["name"]} for m in request_json(self.base() + "/api/tags")["models"]]
+        return [{"id":m["id"]} for m in sdk_ai.models("ollama",base_url=self.base())]
 
     def run(self, prompt, root, model, native_id, control):
         if not model:
             raise ValueError("Choisissez un modèle installé dans Ollama.")
-        if hasattr(control,'plugin_call'):
-            from .local_tools import run
-            return run(self.base()+'/api/chat',{'Content-Type':'application/json'},prompt,control,model,ollama=True)
-        req = urllib.request.Request(self.base() + "/api/chat", headers={"Content-Type": "application/json"},
-                                     data=json.dumps({"model": model, "messages": [{"role": "user", "content": prompt}], "stream": True}).encode())
-        result = ""
-        with urllib.request.urlopen(req, timeout=20) as response:
-            for line in response:
-                control.check()
-                value = json.loads(line)
-                if value.get("error"):
-                    raise RuntimeError(str(value["error"]))
-                delta = value.get("message", {}).get("content", "")
-                result += delta
-                control.emit("delta", {"text": delta})
-                if value.get("done"):
-                    control.emit("usage", {"input_tokens": value.get("prompt_eval_count"), "output_tokens": value.get("eval_count")})
-                    return result
-        raise RuntimeError("Flux Ollama interrompu avant confirmation finale.")
+        from .local_tools import run
+        return run('ollama',self.base(),prompt,control,model)
 
 
 class NativeLocal(Base):
@@ -802,33 +761,8 @@ class NativeLocal(Base):
         watcher.start()
         try:
             control.check();manager.start(model,control);control.check()
-            if hasattr(control,'plugin_call'):
-                from .local_tools import run
-                return run(manager.base+'/v1/chat/completions',{'Content-Type':'application/json','Authorization':'Bearer '+manager.key},prompt,control)
-            request=urllib.request.Request(manager.base+'/v1/chat/completions',
-                headers={'Content-Type':'application/json','Authorization':'Bearer '+manager.key},
-                data=json.dumps({'messages':[{'role':'user','content':prompt}],'stream':True,'stream_options':{'include_usage':True}}).encode())
-            result='';finished=False
-            with urllib.request.urlopen(request,timeout=120) as response:
-                for line in response:
-                    control.check()
-                    if not line.startswith(b'data:'):continue
-                    raw=line[5:].strip()
-                    if raw==b'[DONE]':
-                        if finished:return result
-                        break
-                    event=json.loads(raw)
-                    if event.get('error'):raise RuntimeError(str(event['error']))
-                    if event.get('usage'):
-                        from .local_tools import normalized_usage
-                        control.emit('usage',normalized_usage(event['usage']))
-                    for choice in event.get('choices',[]):
-                        delta=choice.get('delta',{}).get('content') or ''
-                        result+=delta;control.emit('delta',{'text':delta})
-                        if choice.get('finish_reason'):
-                            if choice['finish_reason']=='length':raise RuntimeError('Limite de sortie atteinte ; réponse partielle dans les événements.')
-                            finished=True
-            raise RuntimeError('Flux du moteur local interrompu.')
+            from .local_tools import run
+            return run('llama.cpp',manager.base+'/v1',prompt,control,model,manager.key)
         except Exception:
             control.check()  # A closed HTTP stream after Stop is cancellation, not failure.
             raise

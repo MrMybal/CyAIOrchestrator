@@ -1,7 +1,6 @@
 """Public headless CLI adapters and OpenRouter; no GUI automation or credential scraping."""
 import json
 import hashlib
-import os
 from pathlib import Path
 import queue
 import subprocess
@@ -9,7 +8,8 @@ import tempfile
 import threading
 from collections import deque
 
-from .connectors import Base, executable, spawn, stop_process, request_json
+from .connectors import Base, executable, spawn, stop_process
+from . import sdk_ai
 
 CLI_INFO = {
  'command-code': ('Command Code', 'command-code', 'https://commandcode.ai/docs/headless'),
@@ -78,8 +78,7 @@ class HeadlessCLI(Base):
         command={'command-code':['--list-models'],'antigravity':['models'],'devin':['models','list','--format','json']}.get(self.id)
         if not command:
             return [{'id':self.config['model'],'name':self.config['model']}] if self.config.get('model') else []
-        result=subprocess.run(self.command()+command,capture_output=True,text=True,encoding='utf-8',errors='replace',timeout=30,
-                              creationflags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0)
+        result=sdk_ai.capture(self.command()+command,timeout=30)
         if result.returncode:raise ValueError('Catalogue indisponible : connectez le CLI dans son terminal. '+result.stderr[-1000:])
         try:
             payload=json.loads(result.stdout)
@@ -197,9 +196,9 @@ class OpenRouter(Base):
         self.headers()
         return {'status':'configured','detail':'API OpenRouter configurée ; clé à vérifier.','capabilities':['models','stream','tools','cancel'],'native_resume':False}
     def models(self):
-        payload=request_json('https://openrouter.ai/api/v1/models',headers=self.headers())
-        return [{'id':m['id'],'name':m.get('name',m['id']),'context_length':m.get('context_length'),'pricing':m.get('pricing',{}),'input_modalities':m.get('architecture',{}).get('input_modalities',[])} for m in payload['data']]
+        rows=sdk_ai.models('openrouter',self.headers()['Authorization'].removeprefix('Bearer '))
+        return [{'id':m['id'],'name':m.get('name',m['id']),'context_length':m.get('context_length'),'pricing':m.get('pricing',{}),'input_modalities':m.get('architecture',{}).get('input_modalities',[])} for m in rows]
     def run(self,prompt,root,model,native_id,control):
         if not model:raise ValueError('Choisissez un modèle dans le catalogue OpenRouter.')
         from .local_tools import run
-        return run('https://openrouter.ai/api/v1/chat/completions',self.headers(),prompt,control,model=model)
+        return run('openrouter','',prompt,control,model,self.headers()['Authorization'].removeprefix('Bearer '))

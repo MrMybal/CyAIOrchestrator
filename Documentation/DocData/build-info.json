@@ -91,7 +91,7 @@
     ".CyDocBuild/vendor/README.md": "f6d5c0171f29087010134f77956bf0a18af8db1a546252536c001de3dbf47dad",
     "pyproject.toml": "fa341a754f0311f320b134ba9b5469daa1c7be5bfdbfc56f7d5deeb36c155c60",
     "cyai/documentation.py": "9d87a24282cd0b11921aca282065f3d1d7de5f51a131768117bb5efe7815ccf4",
-    "cyai/mcp.py": "8a84929253590b0eac6f11cfb85d74384f2ae728308512752e07ea12fe846ed2",
+    "cyai/mcp.py": "b43ae8668082670b82c7b82710bb1cb662431391548751e9ff228f2bde52bd86",
     "cyai/app_mcp.py": "932f3c58d59c793e2e82bf50938920282b4f9cbdc8726f268c9f82efc5983d3e"
   },
   "outputs": {

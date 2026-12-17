@@ -52,7 +52,7 @@ def load(cache=None):
 
 
 def refresh(cache):
-    from .connectors import request_json
+    from .local_models import request_json
     revision = request_json('https://huggingface.co/api/models/rhasspy/piper-voices')['sha']
     if not re.fullmatch(r'[a-f0-9]{40}', revision): raise ValueError('Révision Piper invalide.')
     document = {'revision': revision, 'voices': request_json(REPO + '/resolve/' + revision + '/voices.json')}

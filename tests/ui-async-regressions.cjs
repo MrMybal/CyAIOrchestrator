@@ -82,6 +82,13 @@ test('rapid conversation selection keeps the latest detail and restores its draf
 test('a delayed selection cannot navigate back from logs',async()=>{
  const f=context(),response=deferred();f.run(selectHandler);f.c.api=()=>response.promise;const loading=f.run('selectConversation("b")');f.c.showView('logs');response.resolve({id:'b',project_id:'p'});await loading;assert.equal(f.state.view,'logs');assert.equal(f.state.detail,null);
 });
+test('opening a chat directly restores its API before rendering and keeps subsequent manual selections',async()=>{
+ const f=context();f.state.project=null;f.state.detail=null;f.run(refreshHandler);
+ f.c.api=async path=>path==='state'?f.state.data:{id:'a',project_id:'p',agent_id:'openai',agent_model:'gpt-5.4'};
+ await f.run('refresh(true)');
+ assert.equal(f.state.project,'p');assert.equal(f.el('agent').value,'openai');assert.equal(f.el('model').value,'gpt-5.4');
+ f.el('agent').value='anthropic';await f.run('refresh()');assert.equal(f.el('agent').value,'anthropic');
+});
 test('polling cannot replace a newly selected conversation with stale detail',async()=>{
  const f=context(),response=deferred();f.run(refreshHandler);f.c.api=async path=>path==='state'?f.state.data:response.promise;
  const polling=f.run('refresh()');await tick();f.state.conversation='b';f.state.conversationVersion++;f.state.detail={id:'b'};response.resolve({id:'a',project_id:'p'});await polling;assert.equal(f.state.detail.id,'b');assert.equal(f.state.polling,false);

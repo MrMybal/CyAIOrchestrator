@@ -5,6 +5,7 @@ import tempfile
 import threading
 import time
 import unittest
+from sdk_server import wire_stream,server,frames
 from unittest.mock import patch
 
 from cyai.connectors import Anthropic, Cancelled, Codex, Control, Ollama
@@ -33,27 +34,27 @@ class AdapterTests(unittest.TestCase):
                 {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": text}},
                 {"type": "message_delta", "usage": {"output_tokens": 2}, "delta": {"stop_reason": "end_turn"}}, {"type": "message_stop"}]
     def test_anthropic_stream_and_actual_usage(self):
-        with patch("urllib.request.urlopen", return_value=sse(self.text_events())):
+        with wire_stream(return_value=sse(self.text_events())):
             result = Anthropic("anthropic", {}, Secrets()).run("Hello", self.root, "test-model", None, self.control)
         self.assertEqual(result, "Bonjour")
-        self.assertIn(("usage", {"input_tokens": 5, "output_tokens": 2}), self.events)
+        self.assertIn(("usage", {"input_tokens": 5, "output_tokens": 2, "compaction_mode": "local"}), self.events)
         self.assertNotIn("cost", str(self.events))
     def test_anthropic_missing_final_event_is_failure(self):
-        with patch("urllib.request.urlopen", return_value=sse(self.text_events()[:-1])):
+        with wire_stream(return_value=sse(self.text_events()[:-1])):
             with self.assertRaisesRegex(RuntimeError, "interrompu"):
                 Anthropic("anthropic", {}, Secrets()).run("Hello", self.root, "test-model", None, self.control)
     def test_anthropic_write_requires_approval(self):
         events = [{"type": "content_block_start", "index": 0, "content_block": {"type": "tool_use", "id": "t1", "name": "write_file", "input": {}}},
                   {"type": "content_block_delta", "index": 0, "delta": {"type": "input_json_delta", "partial_json": json.dumps({"path": "output.txt", "content": "safe"})}},
                   {"type": "message_delta", "delta": {"stop_reason": "tool_use"}}, {"type": "message_stop"}]
-        with patch("urllib.request.urlopen", side_effect=[sse(events), sse(self.text_events())]) as mock:
+        with wire_stream(side_effect=[sse(events), sse(self.text_events())]) as mock:
             Anthropic("anthropic", {}, Secrets()).run("Hello", self.root, "test-model", None, self.control)
         self.assertFalse((Path(self.root) / "output.txt").exists())
-        second = json.loads(mock.call_args_list[1].args[0].data)
+        second = json.loads(mock.call_args_list[1].args[2])
         self.assertTrue(second["messages"][-1]["content"][0]["is_error"])
     def test_ollama_stream_and_cancellation(self):
         response = io.BytesIO(b'{"message":{"content":"Hello"},"done":false}\n{"message":{"content":"!"},"done":true,"eval_count":2}\n')
-        with patch("urllib.request.urlopen", return_value=response):
+        with server(response):
             result = Ollama("ollama", {}, Secrets()).run("Hello", self.root, "local-model", None, self.control)
         self.assertEqual(result, "Hello!")
         self.control.cancelled.set()

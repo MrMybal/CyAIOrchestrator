@@ -135,7 +135,7 @@ class NativeModelHubTests(unittest.TestCase):
         self.assertEqual(selected['path'],str(shared));self.assertEqual(original['settings']['context'],8192)
         Path(manager.config['runtime']).touch()
         process=Mock(stdout=[],stderr=[]);process.poll.return_value=None
-        with patch('cyai.local_models.spawn',return_value=process) as spawn,patch('cyai.local_models.request_json',return_value={}):
+        with patch('cyai.local_models.spawn',return_value=process) as spawn,patch('cyai.sdk_ai.request_json',return_value={}):
             manager.start(selected['id'])
             args=spawn.call_args.args[0];self.assertEqual(args[args.index('-m')+1],str(shared))
         process.poll.return_value=0

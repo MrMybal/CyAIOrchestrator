@@ -14,8 +14,16 @@ import urllib.request
 import urllib.parse
 import zipfile
 
-from .connectors import request_json, spawn, stop_process
+from .connectors import spawn, stop_process
+from . import sdk_ai, resource_usage
 from .store import uid
+
+
+def request_json(url, headers=None, timeout=20):
+    """Public download manifests from GitHub and Hugging Face may redirect."""
+    req = urllib.request.Request(url,headers=headers or {})
+    with urllib.request.urlopen(req,timeout=timeout) as response:
+        return json.load(response)
 
 
 def download(url, target, progress, expected_sha=''):
@@ -200,7 +208,12 @@ class LocalModels:
             with socket.socket() as sock:sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
             self.key=secrets.token_urlsafe(32);self.base='http://127.0.0.1:'+str(port);self.logs.clear()
             if control:control.check()
+            before = resource_usage.process_tree(os.getpid(),executable.name)
             self.proc=spawn(runtime_args(executable,model_path,settings,port,self.key),str(executable.parent))
+            # SDK 0.8 has no Process.pid. Only use the unique new direct child for telemetry.
+            if isinstance(self.proc,sdk_ai.Process):
+                children = resource_usage.process_tree(os.getpid(),executable.name) - before
+                self.proc.pid = next(iter(children)) if len(children)==1 else None
             if control and control.cancelled.is_set():
                 self.stop();control.check()
             def drain(stream):
@@ -212,7 +225,7 @@ class LocalModels:
                 if self.proc is None:raise RuntimeError("Chargement arrêté par l’utilisateur.")
                 if self.proc.poll() is not None:raise RuntimeError('llama.cpp n’a pas démarré : '+'\n'.join(self.logs)[-5000:])
                 try:
-                    request_json(self.base+'/health',headers={'Authorization':'Bearer '+self.key},timeout=1)
+                    sdk_ai.request_json(self.base+'/health',headers={'Authorization':'Bearer '+self.key},timeout=1,control=control)
                     return
                 except (OSError,ValueError):time.sleep(.5)
 

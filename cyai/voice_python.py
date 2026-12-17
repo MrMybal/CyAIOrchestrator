@@ -126,8 +126,7 @@ class Environments:
         record = settings['runtimes'].get('uv') or {}
         if Path(record.get('path', '')).is_file():
             return record['path']
-        from .connectors import request_json
-        from .local_models import download
+        from .local_models import download, request_json
         from .voice import _extract
         release = request_json('https://api.github.com/repos/astral-sh/uv/releases/latest', headers={'User-Agent': 'CyAI'})
         asset = next((a for a in release['assets'] if a['name'] == UV_ASSET), None)

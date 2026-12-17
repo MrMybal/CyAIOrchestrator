@@ -22,13 +22,13 @@ class PiperCatalogTests(unittest.TestCase):
         doc = json.loads(piper_catalog.BUNDLED.read_text(encoding='utf8'))
         with tempfile.TemporaryDirectory() as folder:
             cache = Path(folder) / 'catalog.json'
-            with patch('cyai.connectors.request_json', side_effect=[{'sha': doc['revision']}, doc['voices']]):
+            with patch('cyai.local_models.request_json', side_effect=[{'sha': doc['revision']}, doc['voices']]):
                 self.assertEqual(len(piper_catalog.refresh(cache)), 177)
             before = cache.read_bytes()
             broken = copy.deepcopy(doc['voices'])
             first = next(iter(broken.values()))
             first['files'] = {'../evil.onnx': {'md5_digest': 'a'*32}}
-            with patch('cyai.connectors.request_json', side_effect=[{'sha': doc['revision']}, broken]):
+            with patch('cyai.local_models.request_json', side_effect=[{'sha': doc['revision']}, broken]):
                 with self.assertRaises(ValueError): piper_catalog.refresh(cache)
             self.assertEqual(cache.read_bytes(), before)
             self.assertEqual(len(piper_catalog.load(cache)), 177)

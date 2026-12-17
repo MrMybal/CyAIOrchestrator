@@ -19,7 +19,13 @@
       "model": "",
       "enabled": true
     },
+    "openai": {
+      "model": "",
+      "enabled": false,
+      "compaction_mode": "auto"
+    },
     "anthropic": {
+      "compaction_mode": "auto",
       "model": "",
       "enabled": true
     },

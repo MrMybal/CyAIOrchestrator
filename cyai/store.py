@@ -37,6 +37,11 @@ CREATE TABLE IF NOT EXISTS steps(id TEXT PRIMARY KEY, mission_id TEXT NOT NULL R
  status TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, context TEXT, result TEXT, error TEXT, usage TEXT, UNIQUE(mission_id,position));
 CREATE TABLE IF NOT EXISTS events(seq INTEGER PRIMARY KEY AUTOINCREMENT, mission_id TEXT NOT NULL REFERENCES missions(id) ON DELETE CASCADE,
  step_id TEXT, kind TEXT NOT NULL, data TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS api_costs(id TEXT PRIMARY KEY, mission_id TEXT REFERENCES missions(id) ON DELETE SET NULL,
+ step_id TEXT NOT NULL, agent TEXT NOT NULL, label TEXT NOT NULL, provider TEXT NOT NULL, model TEXT NOT NULL,
+ amount INTEGER NOT NULL CHECK(amount>=0), state TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS api_costs_mission ON api_costs(mission_id,agent);
+CREATE INDEX IF NOT EXISTS api_costs_month ON api_costs(provider,created_at);
 CREATE TABLE IF NOT EXISTS memory(id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
  content TEXT NOT NULL, validated INTEGER NOT NULL DEFAULT 0, source_ids TEXT NOT NULL, created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS files(id TEXT PRIMARY KEY, conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,

@@ -5,4 +5,6 @@ vm.createContext(c);require('./ui-locale.cjs')(c);vm.runInContext(src.slice(src.
 c.renderWorkStatus();assert(html.includes('Réponse en attente'));assert(!html.includes('data-pause-chain'));assert(!html.includes('étapes terminées'));
 c.state.detail.mode='orchestrator';c.renderWorkStatus();assert(html.includes('data-pause-chain'));assert(html.includes('0/1 étapes terminées'));
 c.state.mission.spec.planning=true;c.renderWorkStatus();assert(!html.includes('data-pause-chain'));
-console.log('Tchat normal, chaîne et planification : affichages vérifiés');
+c.state.mission.spec={compact_session:{id:'s'}};c.renderWorkStatus();assert(html.includes('Compactage en cours'));
+c.state.mission.status='succeeded';c.renderWorkStatus();assert(html.includes('Contexte compacté manuellement'));
+console.log('Tchat normal, chaîne, planification et compactage vérifiés');

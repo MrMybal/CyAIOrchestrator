@@ -615,6 +615,47 @@ button.channel-title:hover{text-decoration:underline}
 .app.overlay-open>.server-rail{display:flex!important}
 .app.overlay-open .settings-close{left:92px}
 #composer-usage .usage-number{color:#b9e6ff;font-weight:700}
+/* API context, separate from the billable totals underneath. */
+.context-strip{display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--ui-line,#34373c);padding-right:8px}
+.context-strip[hidden]{display:none}
+#compact-now{display:inline-flex;flex:none;align-items:center;justify-content:center;gap:5px;border:1px solid var(--ui-line);
+ color:var(--ui-text);background:transparent;font-weight:600;font-size:11px;padding:4px 8px;border-radius:6px;min-height:26px}
+#compact-now:hover:enabled,#compact-now:focus-visible{background:color-mix(in srgb,var(--ui-accent) 15%,transparent);border-color:var(--ui-accent)}
+#compact-now[aria-busy="true"]{opacity:1;color:var(--ui-accent);cursor:progress}
+button.context-gauge{
+ --meter:#60d7c2;display:flex;align-items:center;flex:1;min-width:0;gap:12px;padding:8px 12px;
+ background:transparent;border:0;border-radius:0;
+ font-size:12px;font-weight:500;line-height:1.4;font-variant-numeric:tabular-nums;outline-offset:-3px
+}
+button.context-gauge[hidden],.context-settings [hidden]{display:none!important}
+button.context-gauge:hover,button.context-gauge:focus-visible{background:color-mix(in srgb,var(--meter) 7%,transparent)}
+button.context-gauge[data-tone="near"]{--meter:#f2bd61}
+button.context-gauge[data-tone="high"]{--meter:#ff938e}
+html[data-theme="light"] button.context-gauge{--meter:#007769}
+html[data-theme="light"] button.context-gauge[data-tone="near"]{--meter:#935800}
+html[data-theme="light"] button.context-gauge[data-tone="high"]{--meter:#b5352c}
+.context-label strong{margin-left:4px;color:var(--meter)}
+.context-track{height:10px;flex:1 1 70px;min-width:32px;fill:currentColor}
+.context-track rect:first-child{opacity:.17}
+.context-track .context-fill{fill:var(--meter)}
+.context-track line{stroke:currentColor;stroke-width:2px;stroke-linecap:round}
+.context-count,.context-marker{color:var(--ui-muted,#abaeb7);font-size:11px}
+.context-limit{display:inline-flex;align-items:center;gap:7px}
+.context-limit svg{flex:none}
+.context-settings input[type="range"]{width:100%;padding:0;margin:12px 0;cursor:pointer;accent-color:var(--accent)}
+.context-settings output{font-variant-numeric:tabular-nums;font-weight:600}
+.context-marker{margin:18px auto;overflow-wrap:anywhere}
+.context-heading,.context-stats{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 10px}
+.context-marker strong{color:var(--ui-text,inherit);font-size:12px}
+.context-heading:before,.context-heading:after{content:"";flex:1;height:1px;background:currentColor;opacity:.28}
+.context-stats{margin:6px auto 0;gap:3px 14px;line-height:1.55;font-variant-numeric:tabular-nums;text-align:center}
+.context-stats b{color:var(--ui-text,inherit);font-weight:600;white-space:nowrap}
+#composer{container-type:inline-size}
+@container (max-width:680px){button.context-gauge{gap:8px}}
+@container (max-width:590px){.context-count{display:none}}
+@container (max-width:475px){#compact-now-label{display:none}#compact-now{padding:5px 7px}}
+@container (max-width:390px){button.context-gauge{flex-wrap:wrap;justify-content:space-between}.context-track{order:1;flex-basis:100%}}
+
 .logs-layout{display:grid;grid-template-columns:155px minmax(0,1fr);gap:20px;min-height:0}
 .logs-layout>nav{display:flex;flex-direction:column;gap:6px;align-self:start;position:sticky;top:0}
 .logs-layout>nav button{text-align:left;padding:10px;border-radius:6px}
@@ -692,3 +733,14 @@ html[data-theme="light"] .meter-track{stroke:#c6c4cd}html[data-theme="light"] .r
 .api-connector-options legend {font-weight:600;padding:0 6px;}
 .api-connector-options .api-context-reuse {display:flex;align-items:center;gap:8px;}
 .api-connector-options .api-context-reuse input[type=checkbox] {width:auto;flex:0 0 auto;margin:0;}
+.api-agent {display:grid;gap:10px}
+.api-agent p {margin:0;line-height:1.55;font-size:12px;color:var(--muted)}
+.api-agent details {border-top:1px solid var(--line);padding-top:10px;min-width:0}
+.api-agent summary {cursor:pointer;font-size:13px;font-weight:600}
+.api-agent details[open]>*+* {margin-top:10px}
+.api-agent .api-prices {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.api-price-grid {display:grid;grid-template-columns:1fr repeat(3,auto);gap:7px 12px;font-size:12px;max-height:180px;overflow:auto;text-align:right;font-variant-numeric:tabular-nums}
+.api-price-grid>:nth-child(4n+1) {text-align:left;overflow-wrap:anywhere}
+.api-cost progress {width:100%;height:6px;accent-color:var(--accent)}
+.api-cost .context-row {gap:8px;flex-wrap:wrap;font-variant-numeric:tabular-nums}
+.api-cost span {overflow-wrap:anywhere}

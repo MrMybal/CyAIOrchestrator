@@ -16,7 +16,7 @@ class InferenceControlTests(unittest.TestCase):
   def run():
    try:connector.run('test','.',None,None,control)
    except Exception as e:errors.append(e)
-  with patch('urllib.request.urlopen',side_effect=blocked):
+  with patch('cyai.sdk_ai.exchange',side_effect=blocked):
    worker=threading.Thread(target=run);worker.start();self.assertTrue(entered.wait(1))
    control.cancelled.set();worker.join(2)
   self.assertFalse(worker.is_alive());self.assertIsInstance(errors[0],Cancelled)

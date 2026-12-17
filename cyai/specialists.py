@@ -126,6 +126,11 @@ def _child_control(parent, helper, call):
         return False
 
     child = Control(0, approve, emit)
+    child.specialist = True
+    for key in ('cost_store','mission_id','step_id','mission_limit_usd','redact','protected_roots'):
+        if hasattr(parent, key):
+            setattr(child, key, getattr(parent, key))
+    child.cost_agent, child.cost_label = helper['profile_id'], helper['name']
     child.cancelled = parent.cancelled
     child.deadline = getattr(parent, "deadline", None)
     child.timeout_seconds = getattr(parent, "timeout_seconds", 0)

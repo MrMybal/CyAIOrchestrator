@@ -238,7 +238,7 @@ function messageAuthor(m) {
 }
 function messageGrouped(messages, index) {
   const m = messages[index], previous = messages[index - 1];
-  if (!previous || previous.role === 'failure' || m.role === 'failure') return false;
+  if (!previous || previous.role === 'failure' || previous.role === 'context_compaction' || m.role === 'failure') return false;
   return messageAuthor(previous).key === messageAuthor(m).key && (m.model || '') === (previous.model || '')
     && new Date(m.created_at) - new Date(previous.created_at) < 7 * 60 * 1000;
 }

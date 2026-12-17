@@ -2,9 +2,8 @@
 import json
 import sys
 import urllib.parse
-import urllib.request
 
-from .connectors import request_json
+from .sdk_ai import request_json
 from .security import SecretStore
 
 

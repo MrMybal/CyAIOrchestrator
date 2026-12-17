@@ -136,7 +136,7 @@ function showView(view) {
 }
 document.addEventListener('click',async e=>{
   const button=e.target.closest('button');if(!button)return;
-  if(button.dataset.pluginAction)return;
+  if(button.dataset.pluginAction||button.id==='compact-now')return;
   try {
     if(button.id==='new-free-conversation')newFreeConversation();
     if(button.dataset.view)showView(button.dataset.view);
@@ -187,12 +187,12 @@ function renderMessages(){
   $('agent').disabled=false;$('model').disabled=false;
   $('conversation-toolbar').hidden=!state.detail; $('instruction').disabled=Boolean(state.detail?.archived);
   $('page-title').textContent=state.detail?.title||state.data.conversations.find(c=>c.id===state.conversation)?.title||L.views.chat;
-  const messages=[...(state.detail?.messages||[]),...(state.detail?.failures||[]).map(f=>({...f,role:'failure',content:f.data.error||ui('Erreur inconnue.')}))].sort((a,b)=>a.created_at.localeCompare(b.created_at));
+  const messages=[...(state.detail?.messages||[]),...(state.detail?.compactions||[]).map(e=>({...e,role:'context_compaction'})),...(state.detail?.failures||[]).map(f=>({...f,role:'failure',content:f.data.error||ui('Erreur inconnue.')}))].sort((a,b)=>a.created_at.localeCompare(b.created_at));
   if(!messages.length)$('messages')._rendered=null;
   if(!state.detail&&state.conversation){htmlIfChanged('messages',state.conversationLoadError?ui`<div class="empty-state" role="alert"><p>Impossible de charger cette conversation : ${esc(state.conversationLoadError)}</p><button type="button" class="secondary" data-conversation="${esc(state.conversation)}">Réessayer</button></div>`:ui('<div class="empty-state" role="status">Chargement de la conversation…</div>'));} else if(!messages.length&&state.detail?.purpose==='assistant'){$('messages').innerHTML=assistantWelcomeHTML();} else if(!messages.length&&state.detail){$('messages').innerHTML=taskBannerHTML()+`<div class="welcome"><div class="welcome-logo"><img src="/cyai-logo.png" width="64" height="64" alt="CyAI Orchestrator"></div><div class="eyebrow">${state.detail.mode==='orchestrator'?ui('ORCHESTRATEUR DU PROJET'):(state.data.projects.find(p=>p.id===state.project)?.free_chat?ui('DISCUSSION LIBRE'):ui('DISCUSSION DU PROJET'))}</div><h2>${state.detail.mode==='orchestrator'?ui('Quel travail souhaitez-vous organiser ?'):ui('De quoi souhaitez-vous discuter ?')}</h2><p>${state.detail.mode==='orchestrator'?ui('Discutez de votre objectif. Votre orchestrateur proposera un graphe de tâches avec les agents et modèles choisis. Vous autoriserez ensuite son exécution.'):(state.data.projects.find(p=>p.id===state.project)?.free_chat?ui('Une discussion indépendante, avec son propre historique et ses pièces jointes. Choisissez votre IA.'):ui('Cette conversation utilise la mémoire validée du projet. Choisissez votre IA et écrivez votre premier message.'))}</p></div>`;} else if(!messages.length){$('messages').innerHTML=ui`<div class="welcome"><div class="welcome-logo"><img src="/cyai-logo.png" width="64" height="64" alt="CyAI Orchestrator"></div><div class="eyebrow">VOTRE ESPACE D’INTELLIGENCE</div><h2>Plusieurs agents.<br><em>Un même fil de travail.</em></h2><p>Imaginez, construisez et vérifiez avec les agents de votre choix. Votre contexte, vos décisions et vos résultats restent réunis.</p><div class="welcome-cards"><button class="welcome-card" id="${state.data.projects.length?'welcome-conversation':'welcome-project'}"><span>＋</span>${state.data.projects.length?ui('Ouvrir une conversation'):ui('Créer votre premier projet')}<small>Un dossier local, un historique durable.</small></button><button class="welcome-card" data-view="connectors"><span>⊞</span>Connecter vos agents<small>Codex, Claude Code, OpenCode et API.</small></button></div><p class="welcome-note">Aucune donnée de démonstration. Votre espace est prêt pour votre premier travail.</p></div>`;
   } else {
     const panel=$('messages');
-    htmlIfChanged('messages',taskBannerHTML()+messages.map((m,i)=>m.role==='failure'?failureCard(m):ui`<article class="message ${m.role} role-${messageAuthor(m).role} ${messageGrouped(messages,i)?'grouped':''} ${state.selected.has(m.id)?'in-context':''}"><div class="message-header"><span class="avatar ${m.role==='user'?'user':''}">${esc(messageAuthor(m).initial)}</span><span class="agent-name">${esc(messageAuthor(m).name)}</span>${m.input==='voice'?ui('<span class="voice-tag" title="Message dicté">🎙 voix</span>'):''}${m.model?`<span class="model-tag">${esc(m.model)}</span>`:''}<time class="message-time">${date(m.created_at)}</time></div><div class="message-body">${richText(m.role==='assistant'?displayMessage(m.content):m.content)}${messageMedia(m.id,m.source_id)}</div><div class="message-tools" role="toolbar" aria-label="Actions du message"><button type="button" class="tool-icon" data-msg-reply="${m.id}" title="Répondre : citer ce message dans la saisie" aria-label="Répondre">↩</button><button type="button" class="tool-icon" data-msg-copy="${m.id}" title="Copier le texte" aria-label="Copier">⧉</button>${m.role==='assistant'?ui`<button type="button" class="tool-icon" data-msg-speak="${m.id}" title="Lire ce message à voix haute" aria-label="Lire à voix haute">🔈</button>`:''}<button type="button" class="tool-icon" data-msg-pin="${m.id}" title="Épingler dans le projet (à valider avant d’être transmis aux agents)" aria-label="Épingler">📌</button><button type="button" class="tool-icon" data-pin="${m.id}" title="Proposer en mémoire, avec relecture" aria-label="Proposer en mémoire">◇</button><button type="button" class="tool-icon" data-branch="${m.id}" title="Créer une branche à partir de ce message" aria-label="Créer une branche">⑂</button><label class="tool-check" title="Joindre ce message au contexte de la prochaine demande"><input type="checkbox" data-select="${m.id}" ${state.selected.has(m.id)?'checked':''}> Contexte</label></div>${planRequestHTML(m)}</article>`).join('')+'<div id="live-output"></div>');
+    htmlIfChanged('messages',taskBannerHTML()+messages.map((m,i)=>m.role==='context_compaction'?contextMarker(m):m.role==='failure'?failureCard(m):ui`<article class="message ${m.role} role-${messageAuthor(m).role} ${messageGrouped(messages,i)?'grouped':''} ${state.selected.has(m.id)?'in-context':''}"><div class="message-header"><span class="avatar ${m.role==='user'?'user':''}">${esc(messageAuthor(m).initial)}</span><span class="agent-name">${esc(messageAuthor(m).name)}</span>${m.input==='voice'?ui('<span class="voice-tag" title="Message dicté">🎙 voix</span>'):''}${m.model?`<span class="model-tag">${esc(m.model)}</span>`:''}<time class="message-time">${date(m.created_at)}</time></div><div class="message-body">${richText(m.role==='assistant'?displayMessage(m.content):m.content)}${messageMedia(m.id,m.source_id)}</div><div class="message-tools" role="toolbar" aria-label="Actions du message"><button type="button" class="tool-icon" data-msg-reply="${m.id}" title="Répondre : citer ce message dans la saisie" aria-label="Répondre">↩</button><button type="button" class="tool-icon" data-msg-copy="${m.id}" title="Copier le texte" aria-label="Copier">⧉</button>${m.role==='assistant'?ui`<button type="button" class="tool-icon" data-msg-speak="${m.id}" title="Lire ce message à voix haute" aria-label="Lire à voix haute">🔈</button>`:''}<button type="button" class="tool-icon" data-msg-pin="${m.id}" title="Épingler dans le projet (à valider avant d’être transmis aux agents)" aria-label="Épingler">📌</button><button type="button" class="tool-icon" data-pin="${m.id}" title="Proposer en mémoire, avec relecture" aria-label="Proposer en mémoire">◇</button><button type="button" class="tool-icon" data-branch="${m.id}" title="Créer une branche à partir de ce message" aria-label="Créer une branche">⑂</button><label class="tool-check" title="Joindre ce message au contexte de la prochaine demande"><input type="checkbox" data-select="${m.id}" ${state.selected.has(m.id)?'checked':''}> Contexte</label></div>${planRequestHTML(m)}</article>`).join('')+'<div id="live-output"></div>');
     scheduleChatScroll();
   }
   if(state.detail){$('archive').textContent=state.detail.archived?ui('Désarchiver'):ui('Archiver');$('conversation-subtitle').textContent=ui`${state.detail.mode==='orchestrator'?ui('Orchestrateur multi-modèles'):state.detail.mode==='team'?ui('Équipe · révision figée du profil'):(state.data.projects.find(p=>p.id===state.project)?.free_chat?ui('Discussion libre'):'Normal')} · ${state.detail.messages.length} messages · ${state.detail.sessions.length} sessions${state.detail.parent_id?ui(' · Branche de conversation'):''}`;renderApprovalButton();}
@@ -216,7 +216,7 @@ function renderLive(){
 }
 function missionHTML(m){
   const approvals=state.data.approvals.filter(a=>a.mission_id===m.id);
-  return ui`<div class="mission-title">${esc(m.title)}</div>${status(m.status)}<div class="steps">${m.steps.map((s,i)=>`<div class="step ${s.status}"><div class="step-number">${s.status==='succeeded'?'✓':isTaskChain(m)?i+1:'•'}</div><div class="step-main"><h4>${esc(s.name)}</h4><small>${esc(agentName(s.connector))}${s.model?' · '+esc(s.model):''}</small>${status(s.status)}<small class="task-clock" data-step-clock="${esc(s.id)}">${esc(taskTimeLabel(m,s))}</small>${s.error?`<p class="error">${esc(s.error)}</p>`:''}${s.context?ui`<button class="text-button" data-context="${s.id}">Voir le contexte ↗</button>`:''}</div></div>`).join('')}</div>
+  return ui`<div class="mission-title">${esc(m.title)}</div>${status(m.status)}${m.api_cost?apiMissionCosts(m.api_cost):""}<div class="steps">${m.steps.map((s,i)=>`<div class="step ${s.status}"><div class="step-number">${s.status==='succeeded'?'✓':isTaskChain(m)?i+1:'•'}</div><div class="step-main"><h4>${esc(s.name)}</h4><small>${esc(agentName(s.connector))}${s.model?' · '+esc(s.model):''}</small>${status(s.status)}${m.api_cost?.steps?.[s.id]!=null?`<small>${apiDollars(m.api_cost.steps[s.id])}</small>`:""}<small class="task-clock" data-step-clock="${esc(s.id)}">${esc(taskTimeLabel(m,s))}</small>${s.error?`<p class="error">${esc(s.error)}</p>`:''}${s.context?ui`<button class="text-button" data-context="${s.id}">Voir le contexte ↗</button>`:''}</div></div>`).join('')}</div>
     ${approvals.length?ui('<p>Les autorisations sont affichées dans la conversation.</p>'):''}
     ${active(m.status)?`<button class="secondary danger" data-cancel="${m.id}">${isTaskChain(m)?ui('Annuler la mission'):ui('Arrêter la réponse')}</button>`:''}${['failed','interrupted','cancelled'].includes(m.status)?ui`<button class="secondary" data-retry="${m.id}">Examiner et reprendre</button>`:''}
     <div class="inspector-section"><h3>OUTILS & VALIDATIONS</h3>${m.events.filter(e=>['tool','tool_result','validation','usage','error','permission_denied'].includes(e.kind)).slice(-30).map(e=>`<details class="event"><summary>${esc({tool:ui('↳ Outil exécuté'),tool_result:ui('↳ Résultat d’outil'),validation:ui('✓ Contrôle du résultat'),usage:ui('◷ Usage fourni'),error:ui('! Erreur'),permission_denied:ui('! Permission refusée')}[e.kind])}</summary><pre>${esc(JSON.stringify(e.data,null,2))}</pre></details>`).join('')||ui('<p class="context-info">Les appels d’outils et les contrôles apparaîtront ici.</p>')}</div>`;
@@ -321,8 +321,10 @@ async function refresh(force=false){
     state.data=await api('state');
     if(stale()){state.refreshAgain=true;return;}
     applyAppearance();renderConnectorStatus();$('notice').hidden=true;
-    if(!state.data.projects.some(p=>p.id===state.project))state.project=state.data.projects[0]?.id||null;
     if(conversation&&!state.loadingConversation&&!state.data.conversations.some(c=>c.id===conversation)){rememberDraft();state.conversation=null;state.detail=null;restoreDraft();}
+    // On a direct chat link the detail supplies the project. Choosing a fallback
+    // first would invalidate the outstanding request and lose the API selection.
+    if(!state.conversation&&!state.data.projects.some(p=>p.id===state.project))state.project=state.data.projects[0]?.id||null;
     if(!state.conversation){state.mission=null;state.missionId=null;}
     if(state.conversation&&!state.loadingConversation){
       const detail=await api('conversation/'+conversation);
@@ -337,6 +339,7 @@ async function refresh(force=false){
         mission={...page,events};
       }
       if(stale()){state.refreshAgain=true;return;}
+      if(!state.detail&&detail.agent_id){$('agent').value=detail.agent_id;$('model').value=detail.agent_model||'';}
       state.detail=detail;state.project=detail.project_id;state.conversationLoadError='';state.mission=mission;state.missionId=mission?.id||null;
       if(state.view==='chat'&&(changed||force))renderMessages();
     }
@@ -348,7 +351,7 @@ async function refresh(force=false){
     $('notice').textContent=(err.connection?ui('Connexion au service interrompue. Votre historique reste enregistré. '):ui('Impossible d’actualiser cet écran. '))+err.message;$('notice').hidden=false;
   }finally{state.polling=false;if(state.refreshAgain){state.refreshAgain=false;setTimeout(()=>refresh(true),0);}}
 }
-(async()=>{restoreDraft();await refresh(true);if(state.data){showView(state.conversation?'chat':'project');if(state.detail?.agent_id){$('agent').value=state.detail.agent_id;$('model').value=state.detail.agent_model||'';}else $('model').value=state.data.connectors.find(c=>c.id===$('agent').value)?.model||'';renderRuntimeOptions();const query=new URLSearchParams(location.search);if(query.has('help'))openLegacyHelp(query,location.hash);if(sessionStorage.getItem('cyai-return-view')==='language-settings'){sessionStorage.removeItem('cyai-return-view');state.settingsTab='appearance';showView('settings');}}setInterval(()=>refresh(),1600);})();
+(async()=>{restoreDraft();await refresh(true);if(state.data){showView(state.conversation?'chat':'project');if(!state.detail?.agent_id) $('model').value=state.data.connectors.find(c=>c.id===$('agent').value)?.model||'';renderRuntimeOptions();const query=new URLSearchParams(location.search);if(query.has('help'))openLegacyHelp(query,location.hash);if(sessionStorage.getItem('cyai-return-view')==='language-settings'){sessionStorage.removeItem('cyai-return-view');state.settingsTab='appearance';showView('settings');}}setInterval(()=>refresh(),1600);})();
 
 
 function renderInspector(){hydrateLocalImages();
@@ -399,6 +402,12 @@ function renderWorkStatus(){
  let bar=$('work-status');if(!bar){bar=document.createElement('div');bar.id='work-status';bar.setAttribute('role','status');$('conversation-toolbar').after(bar);}
  const m=state.mission;bar.dataset.status=m?.status||'';bar.dataset.busy=String(['running','queued','pausing'].includes(m?.status));bar.hidden=!m||m.conversation_id!==state.conversation;
  if(bar.hidden)return;
+ if(m.spec?.compact_session){
+  const label=active(m.status)?ui('Compactage en cours…'):m.status==='succeeded'?ui('Contexte compacté manuellement'):
+    m.status==='failed'?ui('Échec du compactage'):ui('Compactage interrompu');
+  htmlIfChanged('work-status',`<strong>${esc(label)}</strong>`);
+  return;
+ }
  const chain=isTaskChain(m);
  const activeSteps=m.steps.filter(s=>['running','awaiting_approval'].includes(s.status));
  const step=activeSteps[0];
@@ -459,6 +468,7 @@ function backgroundWorkHTML(){
 document.addEventListener('click',e=>{if(!e.target.closest('[data-background-toggle]'))return;const key='cyai-background-expanded:'+state.conversation;localStorage.setItem(key,localStorage.getItem(key)==='true'?'false':'true');renderWorkStatus();});
 
 function renderComposerUsage(){
+ if(typeof renderContextGauge==='function')renderContextGauge();
  const el=$('composer-usage');if(!el)return;
  const connector=$('agent').value,model=$('model').value;
  const steps=(state.mission?.conversation_id===state.conversation?state.mission.steps:[])||[];
@@ -470,7 +480,12 @@ function renderComposerUsage(){
  const number=n=>n==null?ui('non fourni'):Number(n).toLocaleString(CYAI_FORMAT_LOCALE);
  const memory=n=>n==null?ui('non mesurée'):(n/1024**3).toFixed(2)+ui(' Go');
  const parts=[];
- if(connector==='local'){
+ if(step && state.mission?.spec?.compact_session){
+  parts.push(ui('Compactage manuel du contexte'));
+  if(input!=null)parts.push(ui('Entrée : ')+number(input)+' tokens',ui('Sortie : ')+number(output)+' tokens');
+  const cost=state.mission.api_cost;
+  if(cost?.agents?.length)parts.push(ui('Coût estimé de la mission')+' '+apiDollars(cost.usd)+(cost.uncertain?' *':''));
+ }else if(connector==='local'){
   const local=state.data?.local_info||{};
   const selected=(local.models||[]).find(m=>m.id===model||m.name===model||(!model&&m.id===local.loaded));
   parts.push(ui('Contexte configuré : ')+number(selected?.context??local.context)+' tokens');
@@ -487,6 +502,8 @@ function renderComposerUsage(){
   parts.push(ui('Entrée : ')+number(latest.context_input_tokens??input)+(capacity!=null?' / '+number(capacity):'')+' tokens'+(capacity!=null?ui(' · contexte annoncé par ')+agentName(connector)+(sessionCapacity!=null?ui(' pour cette session'):ui(' dans le catalogue')):ui(' · limite de contexte non communiquée')),ui('Sortie : ')+number(output)+' tokens');
   if(['openai','anthropic'].includes(connector)){
    if(latest.context_input_tokens!=null)parts.push(ui`Total API de cette exécution : ${number(input)} en entrée / ${number(output)} en sortie`);
+   const cost=state.mission?.api_cost;
+   if(cost?.agents?.length)parts.push(ui('Coût estimé de la mission')+' '+apiDollars(cost.usd)+(cost.uncertain?' *':''));
    parts.push(ui('Solde de crédits API : non communiqué par le fournisseur'));
   }else parts.push(ui('Quota abonnement restant : non fourni par le connecteur'));
  }
@@ -494,3 +511,4 @@ function renderComposerUsage(){
  el.title=ui('Tokens rapportés par le fournisseur, pas une estimation en caractères. La dernière requête représente le contexte envoyé, pas une mesure en direct du cache mémoire. RAM CyAI inclut ses processus enfants ; RAM moteur concerne le modèle actuellement chargé.');
 }
 document.addEventListener('change',e=>{if(['agent','model'].includes(e.target.id))renderComposerUsage();});
+document.addEventListener('input',e=>{if(e.target.id==='model')renderContextGauge();});

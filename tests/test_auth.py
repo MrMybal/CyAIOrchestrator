@@ -6,7 +6,7 @@ from cyai.connectors import ClaudeCode
 class AuthTests(unittest.TestCase):
     def test_status_uses_official_boolean_not_exit_code_alone(self):
         connector = ClaudeCode('claude-code', {}, None)
-        with patch.object(connector, 'auth_cli', return_value='claude.exe'), patch('cyai.connectors.subprocess.run') as run:
+        with patch.object(connector, 'auth_cli', return_value='claude.exe'), patch('cyai.sdk_ai.capture') as run:
             run.return_value = Mock(returncode=0, stdout='{"loggedIn":false}')
             self.assertEqual(connector.auth_status()['status'], 'disconnected')
             run.return_value = Mock(returncode=0, stdout='{"loggedIn":true}')

@@ -44,10 +44,13 @@ class ExtraTests(unittest.TestCase):
  def test_openrouter_images_and_tools(self):
   control=self.control();control.images=[{'mime':'image/png','data':'YWJj'}]
   c=OpenRouter('openrouter',{},None)
-  def response(req,**kw):
-   data=json.loads(req.data);self.assertEqual(data['model'],'model');self.assertEqual(data['messages'][0]['content'][1]['image_url']['url'],'data:image/png;base64,YWJj');self.assertTrue(data['tools'])
-   return io.BytesIO(b'data: {"choices":[{"delta":{"content":"ok"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n')
-  with patch.object(c,'headers',return_value={}),patch('urllib.request.urlopen',side_effect=response):self.assertEqual(c.run('hello','.','model',None,control),'ok')
+  from sdk_server import server,frames
+  control.plugin_call=lambda *_:{}
+  reply=frames([{'choices':[{'delta':{'content':'ok'},'finish_reason':'stop'}]},'[DONE]'])
+  with patch.object(c,'headers',return_value={'Authorization':'Bearer demo'}),server(reply) as (_,requests):
+   self.assertEqual(c.run('hello','.','model',None,control),'ok')
+   data=requests[0][2]
+   self.assertEqual(data['model'],'model');self.assertEqual(data['messages'][0]['content'][1]['image_url']['url'],'data:image/png;base64,YWJj');self.assertTrue(data['tools'])
  def test_npm_shim_without_shell(self):
   with tempfile.TemporaryDirectory() as folder:
    base=Path(folder);shim=base/'codebuddy.cmd';shim.touch();pkg=base/'node_modules'/'@tencent-ai'/'codebuddy-code';pkg.mkdir(parents=True);(pkg/'cli.js').touch();(pkg/'package.json').write_text(json.dumps({'bin':{'codebuddy':'cli.js'}}))

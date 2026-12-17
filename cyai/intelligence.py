@@ -11,6 +11,27 @@ def effective(store, conversation_id):
 
 
 def settings_action(s, action, d):
+    if action == 'chat_compaction':
+        from .api_compaction import preference_for
+        s.project_for_conversation(d['id'])
+        provider, model = d.get('connector'), d.get('model','')
+        if provider not in ('openai','anthropic') or provider not in s.engine.connectors or not isinstance(model,str):
+            raise ValueError('Sélectionnez un connecteur API OpenAI ou Claude.')
+        # A running step keeps its immutable Plan. Save for the next turn without
+        # restarting the session, altering other conversations or touching keys.
+        with s.engine.lock:
+            choice = preference_for(s.engine.connectors[provider],model,d)
+            row = s.store.one('SELECT agent_settings FROM conversations WHERE id=?',(d['id'],))
+            settings = json.loads(row['agent_settings'])
+            limits = settings.setdefault('api_compaction',{})
+            if choice:
+                limits[provider] = choice
+            else:
+                limits.pop(provider,None)
+            if not limits:
+                settings.pop('api_compaction')
+            s.store.execute('UPDATE conversations SET agent_settings=? WHERE id=?',(json.dumps(settings),d['id']))
+        return {'ok':True}
     if action == 'runtime_settings':
         s.project_for_conversation(d['id'])
         effort=str(d.get('effort',''));tier=str(d.get('service_tier',''))
@@ -52,6 +73,11 @@ def settings_action(s, action, d):
         with s.engine.lock:
             conversations = s.store.rows('SELECT id FROM conversations WHERE project_id=?',(row['id'],)) if table == 'projects' else [row]
             for c in conversations: s._idle(c['id'])
+            if table == 'conversations':
+                current = s.store.one('SELECT agent_settings FROM conversations WHERE id=?',(row['id'],))
+                limits = json.loads(current['agent_settings']).get('api_compaction')
+                if limits:
+                    clean['api_compaction'] = limits
             s.store.execute(f'UPDATE {table} SET agent_settings=? WHERE id=?', (json.dumps(clean,ensure_ascii=False),row['id']))
             for c in conversations: s.store.execute('UPDATE sessions SET native_id=NULL,last_seq=0 WHERE conversation_id=?',(c['id'],))
         return {'ok':True}

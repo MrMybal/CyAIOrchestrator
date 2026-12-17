@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 
 from .context import build_context
+from . import api_budget
 from .engine import ACTIVE
 from .security import scoped_path, scoped_workspace, PathPolicy
 from .store import now, uid
@@ -10,12 +11,13 @@ from .planning import planning_instruction
 
 TABLES = ["projects", "conversations", "messages", "sessions", "missions", "steps", "events", "memory", "files"]
 # Global agent library and per-project teams. Added in backup format 2; format 1 archives stay restorable.
-TEAM_TABLES = ["agent_profiles", "agent_profile_revisions", "teams", "team_members", "team_templates", "tasks", "task_reports", "task_consultations", "task_executions", "agent_memory", "task_evaluations", "improvement_proposals", "method_templates", "method_revisions", "method_assets", "profile_methods", "method_tests", "method_runs", "method_loops", "method_chains", "method_proposals", "member_assessments", "skill_attestations", "project_spaces", "agent_benchmarks"]
+TEAM_TABLES = ["agent_profiles", "agent_profile_revisions", "teams", "team_members", "team_templates", "tasks", "task_reports", "task_consultations", "task_executions", "agent_memory", "task_evaluations", "improvement_proposals", "method_templates", "method_revisions", "method_assets", "profile_methods", "method_tests", "method_runs", "method_loops", "method_chains", "method_proposals", "member_assessments", "skill_attestations", "project_spaces", "agent_benchmarks", "api_costs"]
 
 
 class Service:
     def __init__(self, store, engine, config, config_path):
         self.store, self.engine, self.config, self.config_path = store, engine, config, Path(config_path)
+        self.engine.mission_limit_usd = api_budget.amount(config.get('mission_limit_usd', 0))
         self.engine.approval_default = config.get("approval_default", "manual")
         self.engine.access_default = config.get("agent_access_default", "project")
         from .app_mcp import init_jobs
@@ -28,6 +30,11 @@ class Service:
         self.resources = ResourceUsage(self)
         self.health = {}
         self.catalogs = dict(config.get('models_cache',{}))
+        from .api_compaction import remember_catalog
+        for provider in ('openai','anthropic'):
+            rows = self.catalogs.get(provider)
+            if provider in engine.connectors and isinstance(rows,list):
+                remember_catalog(engine.connectors[provider],rows)
         from .autopilot import stop_after_restart
         stop_after_restart(self)
         from .method_lab import stop_after_restart as stop_loops_after_restart
@@ -106,7 +113,10 @@ class Service:
             except Exception as e:
                 status = {"status": "error", "detail": self.engine.secrets.redact(str(e))}
             from .api_connectors import API_IDS,public_options
-            api_options={'api_options':public_options(connector)} if id in API_IDS else {}
+            api_options = {}
+            if id in API_IDS:
+                api_options = {'api_options': {**public_options(connector), 'mission_limit_usd': self.engine.mission_limit_usd},
+                               'api_prices': api_budget.PRICES[id], 'api_month': api_budget.monthly(self.store, id)}
             connectors.append({**api_options,"id": id, "kind": connector.kind, "model": connector.config.get("model", ""), "executable":connector.config.get('executable',''),
                                "native_auto_approve":connector.config.get("native_auto_approve",False), "enabled": connector.config.get("enabled", False), **status})
         local = self.engine.connectors.get('local')
@@ -138,7 +148,30 @@ class Service:
         for failure in result['failures']:
             failure['data'] = json.loads(failure['data'])
         result['failures'] = [f for f in result['failures'] if f['data'].get('status', 'failed') in {'failed','interrupted'}]
-        result["sessions"] = [{k:v for k,v in row.items() if k != "api_state"} for row in self.store.rows("SELECT * FROM sessions WHERE conversation_id=?", (id,))]
+        result['sessions'] = self.store.rows("""
+            SELECT id,conversation_id,connector,model,native_id,last_seq,created_at,purpose,
+                   CASE WHEN native_id IS NOT NULL AND json_valid(api_state)
+                        THEN json_extract(api_state,'$.context_tokens') END AS context_tokens
+              FROM sessions WHERE conversation_id=? ORDER BY rowid""",(id,))
+        for session in result['sessions']:
+            if type(session['context_tokens']) is not int:
+                session.pop('context_tokens')
+        from .api_compaction import chat_plans
+        from .intelligence import effective
+        result['context_plans'] = chat_plans(self.engine.connectors,effective(self.store,id),result['sessions'])
+        result['compactions'] = self.store.rows("""
+            SELECT e.seq,e.created_at,e.step_id,s.connector,s.model,json_extract(e.data,'$.mode') AS mode,
+                   json_extract(e.data,'$.trigger') AS trigger,
+                   json_extract(e.data,'$.before_tokens') AS before_tokens,
+                   json_extract(e.data,'$.after_tokens') AS after_tokens,
+                   json_extract(e.data,'$.window') AS window,
+                   json_extract(e.data,'$.freed_percent') AS freed_percent,
+                   json_extract(e.data,'$.reduction_percent') AS reduction_percent,
+                   json_extract(e.data,'$.cost_usd') AS cost_usd,
+                   json_extract(e.data,'$.call_usd') AS call_usd
+              FROM events e JOIN steps s ON s.id=e.step_id JOIN missions m ON m.id=e.mission_id
+             WHERE m.conversation_id=? AND e.kind='context_compaction'
+               AND json_extract(e.data,'$.status')='completed' ORDER BY e.seq""",(id,))
         result["files"] = self.store.rows("SELECT id,name,kind,created_at,CASE WHEN kind='media' THEN content ELSE '' END AS content FROM files WHERE conversation_id=?", (id,))
         result["memory"] = self.store.rows("SELECT * FROM memory WHERE project_id=? ORDER BY created_at", (result["project_id"],))
         result['plans'] = []
@@ -158,6 +191,8 @@ class Service:
         result = self.store.one("SELECT * FROM missions WHERE id=?", (id,))
         self.project_for_conversation(result["conversation_id"])
         result["spec"] = json.loads(result["spec"])
+        result["api_cost"] = api_budget.summary(self.store, id)
+        result["api_cost"]["limit"] = self.engine.mission_limit_usd
         result["steps"] = self.store.rows("SELECT * FROM steps WHERE mission_id=? ORDER BY position", (id,))
         for step in result["steps"]:
             for key in ("context", "usage"):
@@ -407,6 +442,9 @@ class Service:
         if action=='analytics':
             from .analytics import report
             return report(self,data['project_id'],data.get('conversation_id'))
+        if action == 'compact_now':
+            from .api_manual import start
+            return start(self,data)
         from .intelligence import settings_action
         handled = settings_action(self, action, data)
         if handled is not None: return handled
@@ -715,9 +753,15 @@ class Service:
             if "api_key" in data and data["id"] not in {"anthropic","openai","openrouter"}:
                 raise ValueError("Les agents utilisent leur propre authentification.")
             from .api_connectors import clean_options,API_IDS
+            if 'mission_limit_usd' in data:
+                if data['id'] not in API_IDS:
+                    raise ValueError('Plafond réservé aux API directes.')
+                api_budget.amount(data['mission_limit_usd'])
             options=clean_options(data['id'],{**connector.config,**data} if data['id'] in API_IDS else data)
             with self.engine.lock:
                 self._idle()
+                if 'mission_limit_usd' in data:
+                    self.config['mission_limit_usd'] = self.engine.mission_limit_usd = data['mission_limit_usd']
                 for key,value in options.items():
                     if key not in data:continue
                     if value is None:connector.config.pop(key,None)
@@ -776,7 +820,7 @@ class Service:
             backup = data["backup"]
             tables = list(TABLES) if set(backup.get("tables", {})) == set(TABLES) else TABLES + TEAM_TABLES
             # Tables added after a version-2 backup was made are simply empty in it.
-            later = {"project_spaces", "method_revisions", "method_assets", "profile_methods", "method_tests", "method_runs", "method_loops", "method_chains", "method_proposals", "member_assessments", "agent_benchmarks"}
+            later = {"project_spaces", "method_revisions", "method_assets", "profile_methods", "method_tests", "method_runs", "method_loops", "method_chains", "method_proposals", "member_assessments", "agent_benchmarks", "api_costs"}
             if backup.get("format") != "cyai-backup" or backup.get("version") not in {1, 2} or not set(tables) - later <= set(backup.get("tables", {})) <= set(tables):
                 raise ValueError("Format de sauvegarde invalide.")
             categories=backup.get('categories',list(dict.fromkeys(p.get('category','') for p in backup['tables']['projects'] if p.get('category'))))

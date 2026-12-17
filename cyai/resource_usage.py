@@ -2,7 +2,7 @@
 import os,shutil,subprocess,threading,time,json,re
 from collections import deque
 
-def process_tree(root):
+def process_tree(root,direct_exe=None):
  if os.name!='nt':return {root}
  import ctypes
  from ctypes import wintypes
@@ -14,7 +14,9 @@ def process_tree(root):
  if handle==ctypes.c_void_p(-1).value:return {root}
  try:
   e=Entry();e.size=ctypes.sizeof(e);edges=[];ok=k.Process32FirstW(handle,ctypes.byref(e))
-  while ok:edges.append((e.pid,e.parent));ok=k.Process32NextW(handle,ctypes.byref(e))
+  while ok:
+   if not direct_exe or (e.parent==root and e.exe.casefold()==direct_exe.casefold()):edges.append((e.pid,e.parent))
+   ok=k.Process32NextW(handle,ctypes.byref(e))
   result={root}
   while True:
    more={pid for pid,parent in edges if parent in result}-result
@@ -83,13 +85,13 @@ class ResourceUsage:
  def sample(self):
   try:
    pids=process_tree(os.getpid());manager=getattr(self.service,'local_models',None)
-   if manager and manager.proc and manager.proc.poll() is None:pids.add(manager.proc.pid)
+   if manager and manager.proc and manager.proc.poll() is None and manager.proc.pid:pids.add(manager.proc.pid)
    values=[ram_bytes(pid) for pid in pids];ram=sum(v for v in values if v is not None) if any(v is not None for v in values) else None
    vram=None;model_vram=None;source='indisponible';command=shutil.which('nvidia-smi')
    if os.name=='nt':
     try:
      gpu=windows_gpu_memory();vram=sum(gpu.get(pid,0) for pid in pids);source='Windows WDDM · mémoire dédiée'
-     model_vram=gpu.get(manager.proc.pid,0) if manager and manager.proc and manager.proc.poll() is None else 0
+     model_vram=gpu.get(manager.proc.pid,0) if manager and manager.proc and manager.proc.poll() is None and manager.proc.pid else 0
     except (OSError,ValueError,subprocess.TimeoutExpired):pass
    if command and vram is None:
     r=subprocess.run([command,'--query-compute-apps=pid,used_gpu_memory','--format=csv,noheader,nounits'],capture_output=True,text=True,timeout=3,creationflags=0x08000000 if os.name=='nt' else 0)
@@ -106,7 +108,7 @@ class ResourceUsage:
    try:
     disk=shutil.disk_usage(self.service.store.path.parent);system.update(disk_total_bytes=disk.total,disk_used_bytes=disk.used,disk_percent=100*disk.used/disk.total)
    except OSError:pass
-   self.value={**system,'gpu_util_percent':hw.get('gpu_util_percent'),'local_model_ram_bytes':ram_bytes(manager.proc.pid) if manager and manager.proc and manager.proc.poll() is None else None,'ram_bytes':ram,'vram_bytes':vram,'local_model_vram_bytes':model_vram,'gpu_used_bytes':int((total-free)*1024**3) if total is not None and free is not None else None,'gpu_total_bytes':int(total*1024**3) if total is not None else None,'vram_source':source,'sampled_at':time.time(),'scope':'CyAI et ses processus enfants, dont WebView et le moteur local. RAM : somme des ensembles de travail. VRAM dédiée par processus, via Windows WDDM ou NVIDIA. GPU total inclut les autres applications.'}
+   self.value={**system,'gpu_util_percent':hw.get('gpu_util_percent'),'local_model_ram_bytes':ram_bytes(manager.proc.pid) if manager and manager.proc and manager.proc.poll() is None and manager.proc.pid else None,'ram_bytes':ram,'vram_bytes':vram,'local_model_vram_bytes':model_vram,'gpu_used_bytes':int((total-free)*1024**3) if total is not None and free is not None else None,'gpu_total_bytes':int(total*1024**3) if total is not None else None,'vram_source':source,'sampled_at':time.time(),'scope':'CyAI et ses processus enfants, dont WebView et le moteur local. RAM : somme des ensembles de travail. VRAM dédiée par processus, via Windows WDDM ou NVIDIA. GPU total inclut les autres applications.'}
    with self.lock:self.history.append(dict(self.value))
   except Exception:self.value={**self.value,'vram_bytes':None}
   finally:

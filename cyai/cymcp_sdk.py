@@ -67,7 +67,7 @@ def json_result(lib,pointer):
 def sdk_info():
     try:
         lib=load_library()
-        return {'available':True,'version':lib.cyai_sdk_version().decode(),'revision':lib.cyai_sdk_revision().decode(),'code_mode':bool(lib.cyai_sdk_features()&1),'insight':bool(lib.cyai_sdk_features()&2)}
+        return {'available':True,'version':lib.cyai_sdk_version().decode(),'revision':lib.cyai_sdk_revision().decode(),'code_mode':bool(lib.cyai_sdk_features()&1),'ai':bool(lib.cyai_sdk_features()&8),'insight':bool(lib.cyai_sdk_features()&2)}
     except (OSError,RuntimeError) as error:return {'available':False,'error':str(error)}
 
 
