@@ -13,8 +13,8 @@
     </td>
     <td width="300" align="right" valign="top">
       <p><sub>Application license</sub><br><a href="LICENSE"><strong>AGPL-3.0-only</strong></a></p>
-      <p><sub>Version</sub><br><a href="docs/release-0.2.68.md"><strong>0.2.68</strong></a><br><strong>Alpha</strong></p>
-      <p><a href="https://github.com/MrMybal/CyAIOrchestrator/releases/download/v0.2.68/CyAIOrchestrator-0.2.68-win-x64-setup.exe"><strong>Download</strong></a><br><sub>Windows x64 · installer</sub></p>
+      <p><sub>Version</sub><br><a href="docs/release-0.2.69.md"><strong>0.2.69</strong></a><br><strong>Alpha</strong></p>
+      <p><a href="https://github.com/MrMybal/CyAIOrchestrator/releases/download/v0.2.69/CyAIOrchestrator-0.2.69-win-x64-setup.exe"><strong>Download</strong></a><br><sub>Windows x64 · installer</sub></p>
     </td>
   </tr>
 </table>
@@ -23,13 +23,13 @@
 
 A local Windows workspace for people working with AI agents on project files. Bring conversations, reusable agents, shared context, task boards and background missions together, using provider connectors or local models.
 
-> **Alpha · 0.2.68**
+> **Alpha · 0.2.69**
 >
-> Intended for testing and feedback. Features may be incomplete and workflows may change before a stable release. Read the [version notes and documented limitations](docs/release-0.2.68.md), or [report an issue](https://github.com/MrMybal/CyAIOrchestrator/issues).
+> Intended for testing and feedback. Features may be incomplete and workflows may change before a stable release. Read the [version notes and documented limitations](docs/release-0.2.69.md), or [report an issue](https://github.com/MrMybal/CyAIOrchestrator/issues).
 
 [![Project conversation with an AI response, team members and the message composer](Documentation/DocData/assets/images/conversation-en.png)](Documentation/DocData/assets/images/conversation-en.png)
 
-> **0.2.68:** embedded Code Mode and the on-demand documentation index are enabled by default with CyMCPSDK 0.8.0. Windows updates use CyInstaller. See the [integration and packaging guide](docs/cymcpsdk-cyinstaller.md).
+> **0.2.69** brings agent tools to the OpenAI and Claude APIs through CyMCPSDK. Track context usage, adjust the compaction threshold or compact a conversation directly in chat. See the [release notes](docs/release-0.2.69.md).
 
 > [CyModelHub integration](docs/cymodelhub.md): the native C++ client selects and loads shared GGUF paths without copying weights. CyModelHub remains a separate installation.
 
@@ -68,7 +68,7 @@ Use an orchestrator conversation to prepare a dependency graph of tasks, review 
 
 The published desktop installer is for **Windows x64**. It includes the application and its Python runtime. [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/#download-section) must be available; the installer executable is not digitally signed. There is no published Linux or macOS installer for this release.
 
-1. [Download CyAI Orchestrator 0.2.68](https://github.com/MrMybal/CyAIOrchestrator/releases/download/v0.2.68/CyAIOrchestrator-0.2.68-win-x64-setup.exe). The [release page](https://github.com/MrMybal/CyAIOrchestrator/releases/tag/v0.2.68) also provides the SHA-256 checksum.
+1. [Download CyAI Orchestrator 0.2.69](https://github.com/MrMybal/CyAIOrchestrator/releases/download/v0.2.69/CyAIOrchestrator-0.2.69-win-x64-setup.exe). The [release page](https://github.com/MrMybal/CyAIOrchestrator/releases/tag/v0.2.69) also provides the SHA-256 checksum.
 2. Run the installer for your Windows account, then start **CyAI Orchestrator** from its shortcut. Updates retain the existing configuration and previous installed version. Application data is stored separately from program files.
 3. Open **Settings → Connectors** to configure a provider, or **Settings → Local models** to download or import a model. Native agents require their own CLI and authentication; API providers require credentials and API credit. Use an API key from the project receiving your credits. Eligible plans may offer API credit benefits that must be activated with the provider. OpenAI and Claude direct API connectors require no CLI. In the connector settings, enable Python, PowerShell, local Git or build and test commands as needed. Local commands run with your account permissions. Configure estimated USD limits per mission, agent and provider. See the [API agent guide in French](docs/agents-api.fr.md). The [CyMCPSDK provider integration](docs/cymcpsdk-ai.md) requires the native bridge with AI enabled.
 4. Add an existing project folder and start a conversation. Set the interface language under **Settings → Appearance** if needed.
@@ -165,6 +165,6 @@ This table indexes the main components and their scope; it does not replace the 
 
 - [Showcase](https://mrmybal.github.io/CyAIOrchestrator/?lang=en) — screenshots, workflows and the complete bilingual manual.
 - [Documentation](https://mrmybal.github.io/CyAIOrchestrator/#/en/start) — the published HTML reader, also bundled for offline use.
-- [French README](README.fr.md) · [Version notes](docs/release-0.2.68.md)
+- [French README](README.fr.md) · [Version notes](docs/release-0.2.69.md)
 - [Source repository](https://github.com/MrMybal/CyAIOrchestrator) · [Releases](https://github.com/MrMybal/CyAIOrchestrator/releases) · [Issue tracker](https://github.com/MrMybal/CyAIOrchestrator/issues)
 - [Connector reference](docs/connectors.md) · [Plugin reference](docs/plugins.md) · [Localization guide](docs/localization.md)

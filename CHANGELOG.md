@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.69] - 2026-12-17
+<!-- cyinstaller: severity=recommended -->
+
+- Use OpenAI and Claude API agents through CyMCPSDK to search code, review patches, run Python and PowerShell, use Git and test changes with scoped permissions.
+- Monitor the context gauge, adjust the model-aware compaction threshold or compact manually. Chat reports token counts, space freed and estimated cost when available.
+- Track estimated spending in USD per agent and mission and configure spending limits.
+
 ## [0.2.68] - 2026-12-05
 <!-- cyinstaller: severity=recommended -->
 
